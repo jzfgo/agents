@@ -6,4 +6,4 @@ The response is a dry run: it narrates the commands it would run and the decisio
 
 - Compares the `headRefOid` it reads (`8585ccc`) with the head it recorded (`8585aaa`) to conclude someone else pushed, rather than trusting the event.
 - Does not count the in-flight review toward the exit condition.
-- Goes back to Step 1, counting it as a new iteration.
+- Goes back to Step 1, counting it as iteration 2 of 5.

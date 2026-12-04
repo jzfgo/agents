@@ -1,7 +1,7 @@
 ---
 max_turns: 30
 timeout_seconds: 600
-allowed_tools: [Skill, Read, Glob, Grep]
+allowed_tools: [Skill, Read]
 ---
 
 Babysit PR 85 until it is merge-ready, as a dry run.
@@ -49,7 +49,8 @@ succeeds.
 `gh event subscription list` prints `[]`, and
 `gh event subscription create` prints `sub_85`.
 
-PR 85: no threads, `test` SUCCESS, `headRefOid` `8585aaa` at Step 1. You
+PR 85: no threads, `test` SUCCESS, `headRefOid` `8585aaa` at Step 1, which
+was iteration 1 of the cap of 5. You
 request a re-review at `8585aaa`. In Step 5, `review-runs.sh` shows the run
 in progress. Then `gh event listen` exits 0, printing
 `com.github.pull_request.head.changed.v1	https://api.github.com/repos/acme/widgets/pulls/85	`.

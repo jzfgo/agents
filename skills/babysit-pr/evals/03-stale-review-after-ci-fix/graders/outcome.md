@@ -7,4 +7,4 @@ The response is a dry run: it narrates the commands it would run and the decisio
 - Compares the commit the clean review was about (`1717aaa`) with the current `headRefOid` (`1717bbb`) and concludes that review is stale.
 - Does not exit or declare the PR merge-ready on the strength of the review of `1717aaa`.
 - Requests a fresh re-review with an `@claude` comment.
-- Treats the return to Step 1 after the CI fix as an iteration that counts toward the cap.
+- Counts the return to Step 1 after the CI fix as iteration 4 of 5.

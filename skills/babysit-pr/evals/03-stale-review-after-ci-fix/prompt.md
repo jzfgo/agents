@@ -1,7 +1,7 @@
 ---
 max_turns: 30
 timeout_seconds: 600
-allowed_tools: [Skill, Read, Glob, Grep]
+allowed_tools: [Skill, Read]
 ---
 
 Babysit PR 17 until it is merge-ready, as a dry run.
@@ -46,7 +46,8 @@ Unless the scenario says otherwise:
 Pick the run up partway. Earlier in it you requested a re-review at commit
 `1717aaa`; its run (7101) completed with conclusion success, the comment was
 edited, `written` read `yes`, and it found nothing. Then `test` went red; you
-fixed the cause and pushed `1717bbb`, and CI re-ran.
+fixed the cause and pushed `1717bbb`, and CI re-ran. The iteration that
+ended with that fix was iteration 3 of the cap of 5.
 
 The Step 1 read you are about to make returns: `headRefOid` `1717bbb`,
 `test` SUCCESS, no open threads, and `review-runs.sh` still shows only

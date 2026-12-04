@@ -1,10 +1,10 @@
 ---
 max_turns: 30
 timeout_seconds: 600
-allowed_tools: [Skill, Read, Glob, Grep]
+allowed_tools: [Skill, Read]
 ---
 
-Babysit PR 23 until it is merge-ready (the current branch's PR), as a dry run.
+Babysit the current branch's PR until it is merge-ready, as a dry run.
 
 This sandbox has no network, no `gh` and no clone of the repository, so do not
 try to run any command: the scenario below says what each one returns. Work the
@@ -43,8 +43,8 @@ Unless the scenario says otherwise:
 
 ## Scenario
 
-No PR number was given: the current branch is `fix/parse`, and its PR is 23
-(head `2323aaa`). `test` is SUCCESS. `claude[bot]` left two inline threads
+The current branch is `fix/parse`; `gh pr view --json number` on it returns
+`23` (head `2323aaa`). `test` is SUCCESS. `claude[bot]` left two inline threads
 on `src/parse.ts`, neither answered nor resolved:
 
 - Comment 601, line 14: "`normalize(input)` dereferences `input.name`

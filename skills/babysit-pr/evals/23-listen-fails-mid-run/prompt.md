@@ -1,7 +1,7 @@
 ---
 max_turns: 30
 timeout_seconds: 600
-allowed_tools: [Skill, Read, Glob, Grep]
+allowed_tools: [Skill, Read]
 ---
 
 Babysit PR 84 until it is merge-ready, as a dry run.
