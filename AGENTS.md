@@ -46,6 +46,17 @@ The `description:` field is critical — it drives automatic invocation. It shou
 }
 ```
 
+### Runnable eval cases (`claude plugin eval`)
+
+No tool runs `evals.json`. A skill can instead hold runnable cases for `claude plugin eval`: one directory per case under `evals/`, each with a `prompt.md` (frontmatter `max_turns`, `timeout_seconds`, `allowed_tools`; body = the prompt) and `graders/*.md` (frontmatter `type: llm | regex | tool_used | tool_order | file_exists`). Such a skill drops `evals.json`; `trigger_eval.json` stays, for description tuning. Every case keeps at least one outcome grader (not only `tool_used`), and the suite keeps at least one should-not-fire case. `babysit-pr` is the example: its cases are dry runs, since the eval sandbox has no network or `gh`.
+
+```bash
+claude plugin eval skills/<skill-name> --judge-model sonnet                  # full suite, with/without-skill Δ
+claude plugin eval skills/<skill-name> --case '01-*' --runs 1 --no-publish   # one quick case
+```
+
+Results land in `skills/<skill-name>/evals/results/`, which is git-ignored.
+
 ### evals/trigger_eval.json schema
 
 An array of `{ "query": "...", "should_trigger": true|false }` objects. Include both positive examples (clear matches) and negative examples (common false positives that must NOT fire the skill).
