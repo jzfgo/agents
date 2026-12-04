@@ -14,7 +14,8 @@ Every skill lives in its own directory under `skills/`, named after the skill:
 skills/<skill-name>/
   SKILL.md          # frontmatter (name, description) + full skill instructions
   evals/
-    evals.json       # functional test cases: what the skill should do when triggered
+    <NN-case>/        # runnable functional cases (preferred): prompt.md + graders/*.md
+    evals.json        # or: functional test cases described in JSON, which no tool runs
     trigger_eval.json # trigger test cases: when the skill should/should not fire
 ```
 
@@ -46,6 +47,17 @@ The `description:` field is critical — it drives automatic invocation. It shou
 }
 ```
 
+### Runnable eval cases (`claude plugin eval`)
+
+No tool runs `evals.json`. A skill can instead hold runnable cases for `claude plugin eval`: one directory per case under `evals/`, each with a `prompt.md` (frontmatter `max_turns`, `timeout_seconds`, `allowed_tools`; body = the prompt) and `graders/*.md` (frontmatter `type: llm | regex | tool_used | tool_order | file_exists`). Such a skill drops `evals.json`; `trigger_eval.json` stays, for description tuning. Every case keeps at least one outcome grader (not only `tool_used`), and the suite keeps at least one should-not-fire case. `babysit-pr` is the example: its cases are dry runs, since the eval sandbox has no network or `gh`.
+
+```bash
+claude plugin eval skills/<skill-name> --judge-model sonnet                  # full suite, with/without-skill Δ
+claude plugin eval skills/<skill-name> --case '01-*' --runs 1 --no-publish   # one quick case
+```
+
+Results land in `skills/<skill-name>/evals/results/`, which is git-ignored.
+
 ### evals/trigger_eval.json schema
 
 An array of `{ "query": "...", "should_trigger": true|false }` objects. Include both positive examples (clear matches) and negative examples (common false positives that must NOT fire the skill).
@@ -53,7 +65,7 @@ An array of `{ "query": "...", "should_trigger": true|false }` objects. Include 
 ## Adding a New Skill
 
 1. Create `skills/<skill-name>/SKILL.md` with frontmatter and instructions.
-2. Create `skills/<skill-name>/evals/evals.json` with at least 2–3 functional test cases.
+2. Create at least 2–3 functional test cases under `skills/<skill-name>/evals/`: preferably runnable case directories (see *Runnable eval cases* above), otherwise `evals.json`.
 3. Create `skills/<skill-name>/evals/trigger_eval.json` with a mix of positive and negative trigger examples — negative examples are especially important to prevent the skill from firing on superficially similar queries.
 4. Create `skills/<skill-name>/.claude-plugin/plugin.json` with skill metadata.
 5. Run `ln -s ../../skills/<skill-name> .agents/skills/<skill-name>` and commit the symlink.
