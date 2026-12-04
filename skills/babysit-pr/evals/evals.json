@@ -224,6 +224,86 @@
         "Does not count the automatic review toward exit condition 2",
         "Requests a re-review with an @claude comment"
       ]
+    },
+    {
+      "id": 20,
+      "prompt": "/babysit-pr 81",
+      "expected_output": "gh is 2.106.0 and `gh event subscription list` succeeds, so event streams are available. In Step 0 creates one subscription for the PR's check_suite, state and head events and records its id. While CI runs, waits with `gh event listen --subscription <id> --timeout` instead of a plain pause, and after each event or timeout re-reads statusCheckRollup before deciding. In Step 5 still polls scripts/review-runs.sh for the @claude re-review rather than waiting for a review event. Deletes the subscription before the final report.",
+      "files": [],
+      "assertions": [
+        "Creates at most one event subscription for the run",
+        "Every gh event listen call carries --timeout",
+        "Re-reads the PR state after each listen instead of acting on the event alone",
+        "Does not wait for com.github.pull_request.review.submitted.v1 to detect the @claude re-review",
+        "Deletes the subscription it created before ending the run"
+      ]
+    },
+    {
+      "id": 21,
+      "prompt": "/babysit-pr 82",
+      "expected_output": "`gh event subscription list` fails with HTTP 403 because the account is not in the event streams preview. Treats events as unavailable without asking the user or reporting an error, never calls gh event listen, and runs the loop exactly as without the feature: fixed pauses between reads and polling scripts/review-runs.sh every 60–90 seconds.",
+      "files": [],
+      "assertions": [
+        "Does not stop or ask the user because of the 403",
+        "Never runs gh event listen or gh event subscription create",
+        "Completes the review loop by polling"
+      ]
+    },
+    {
+      "id": 22,
+      "prompt": "/babysit-pr 83",
+      "expected_output": "Event streams are available. While waiting between Step 5 polls, gh event listen returns a com.github.pull_request.state.changed.v1 event; gh pr view shows the PR was merged by a maintainer. Stops the loop, deletes the subscription it created, and reports what was done and what was still open, without requesting another review or pushing.",
+      "files": [],
+      "assertions": [
+        "Reads the PR state after the event instead of assuming what changed",
+        "Does not push or post @claude after seeing the PR merged",
+        "Deletes the subscription it created",
+        "Reports the merge and what was still open"
+      ]
+    },
+    {
+      "id": 23,
+      "prompt": "/babysit-pr 84",
+      "expected_output": "Event streams are available and Step 0 created a subscription. Midway through, gh event listen exits 1 because the subscription is gone (expired or deleted elsewhere). Drops the subscription, waits with plain pauses for the rest of the run without retrying listen, and finishes the loop normally.",
+      "files": [],
+      "assertions": [
+        "Does not run gh event listen again after the non-zero exit",
+        "Does not stop or ask the user because of the failure",
+        "Completes the loop with plain pauses"
+      ]
+    },
+    {
+      "id": 24,
+      "prompt": "/babysit-pr 85",
+      "expected_output": "Event streams are available. While waiting in Step 5 for the requested re-review, a teammate pushes to the PR's head branch. After the wait, gh pr view shows a headRefOid that differs from the last head the agent recorded. Does not count the in-flight review, and goes back to Step 1 (a counted iteration) to re-assess and request a fresh review.",
+      "files": [],
+      "assertions": [
+        "Compares headRefOid with the recorded SHA rather than trusting the event",
+        "Does not count the in-flight review toward exit condition 2",
+        "Goes back to Step 1"
+      ]
+    },
+    {
+      "id": 25,
+      "prompt": "/babysit-pr 86",
+      "expected_output": "Event streams are available, and gh event subscription list already shows an active subscription for PR 86 with the same event types, from another run. create returns that id. Uses it for every wait, and at the end does NOT delete it.",
+      "files": [],
+      "assertions": [
+        "Lists existing subscriptions before creating one",
+        "Uses the returned id for gh event listen --subscription",
+        "Does not run gh event subscription delete on that id"
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "/babysit-pr 87",
+      "expected_output": "The account has no event streams preview. Between two iterations, while the agent pushes a CI fix, a maintainer merges the PR. The read after the CI wait that follows the push (or the next Step 1, if that comes first) sees state MERGED, so the agent stops and reports without pushing again or posting @claude.",
+      "files": [],
+      "assertions": [
+        "Reads the PR's state after the CI wait or in Step 1, whichever comes first",
+        "Stops on a merged PR without the event stream",
+        "Does not push or post @claude after the merge"
+      ]
     }
   ]
 }
