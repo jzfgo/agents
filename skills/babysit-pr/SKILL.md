@@ -357,8 +357,8 @@ Check each of these:
 
 - **Merged or closed?** `state` is not `OPEN`: stop and report, as *Waiting*
   says. Someone else may have merged or closed it since the last read.
-- **Behind its base?** Check this before the rest: every check below should read the
-  rebased HEAD, not one about to be replaced. `mergeStateStatus` reads
+- **Behind its base?** Check this before the rest: every check below should
+  read the rebased HEAD, not one about to be replaced. `mergeStateStatus` reads
   `BEHIND` when the base branch requires branches to be up to date (a strict
   status-check policy) and the base has moved. Fetch it
   (`git fetch origin <BASE>`; Step 0 fetched only `<DEFAULT>`), rebase onto
