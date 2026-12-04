@@ -330,10 +330,9 @@ gh pr view <number> --json state,isDraft,headRefOid
 - **`headRefOid` is not the last head you know of:** someone else pushed.
   Record `headRefOid` at every Step 1 read and after every push of yours, and
   compare with the latest of those, so even the first CI wait of a run has
-  one. A review in flight
-  cannot count, and threads or CI may have changed: go back to Step 1. Compare
-  the SHAs, never the event: your own push fires a `head.changed` event too,
-  sometimes after a listen has attached.
+  one. A review in flight cannot count, and threads or CI may have changed:
+  go back to Step 1. Compare the SHAs, never the event: your own push fires a
+  `head.changed` event too, sometimes after a listen has attached.
 
 A read after a wait is part of the step that waited, not a new Step 1, and
 does not count toward the iteration cap; only going back to Step 1 does.
