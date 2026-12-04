@@ -21,11 +21,12 @@ a clean re-review of the current HEAD, CI green. Work autonomously. Fix real
 issues, push back on wrong feedback, and loop until done or until the iteration
 cap, then report.
 
-`scripts/review-runs.sh` lives next to this file; run it by path. The two
+`scripts/review-runs.sh` lives next to this file; run it by path. The
 references load only when needed: `references/review-workflow.md` when the repo's
 review workflow is missing (its minimal example is the template for the PR that
-*No review workflow* offers) or misconfigured, and `references/merge-gates.md` at
-exit, to report what still blocks the merge.
+*No review workflow* offers) or misconfigured, `references/merge-gates.md` at
+exit, to report what still blocks the merge, and `references/event-streams.md`
+when Step 0 finds GitHub event streams available (see *Waiting*).
 
 ## Guardrails
 
@@ -111,6 +112,13 @@ gh pr diff <number> --name-only | grep -Fx "<WORKFLOW>"
 ```
 
 If it does, see *The PR edits the review workflow* below before going further.
+
+Last, check whether GitHub event streams are available to this account (a
+preview): run the check in `references/event-streams.md`'s *Setting it up*,
+and if it passes, create the run's one subscription as that section says and
+call its id `<SUB>`. If anything there fails, there is no `<SUB>`: the run
+waits as *Waiting* describes, unchanged. Do this before *No review workflow*,
+whose pass waits for CI too.
 
 ## No review workflow
 
@@ -278,7 +286,8 @@ iteration cap stops the pass, the *Report* below replaces the cap's report.
 
 ### Report
 
-End the run here, without going through *Exit*. Say:
+End the run here, without going through *Exit*, deleting `<SUB>` first if this
+run created it. Say:
 
 - the workflow PR's link (or, if the babysat PR is itself that PR, that it
   cannot be reviewed by the action it installs and needs a human review);
@@ -295,6 +304,21 @@ End the run here, without going through *Exit*. Say:
   review has run, so the PR is **not** merge-ready by this skill's standard;
 - the next step: once the workflow is on `<DEFAULT>`, run `/babysit-pr <number>`
   again.
+
+## Waiting
+
+Every wait in this skill (CI still running, CI re-running after a push, the
+gap between Step 5's polls, checks that have not appeared yet) is a fixed
+pause, after which you read the state again. Without `<SUB>`, pause for the
+time that step gives. With `<SUB>`, run `gh event listen` with that time as its
+`--timeout` instead, as `references/event-streams.md`'s *Each wait* says: it
+returns early when CI finishes or the PR changes, and otherwise behaves like
+the pause. Either way the read after the wait decides what happens next, never
+the event.
+
+A merged or closed PR ends the run, wherever you are in it: report what was
+done and what is still open. However the run ends, delete `<SUB>` if this run
+created it (see *Cleaning up* in that reference).
 
 ## The loop
 
@@ -348,8 +372,9 @@ Check each of these:
   red CI and no threads would otherwise cycle through re-reviews while nobody
   reads the logs.
 - **CI still running?** Pending, queued and in-progress entries are not green,
-  and neither is `neutral` or `action_required`. Wait for them; only `success`
-  and `skipped` count as passing.
+  and neither is `neutral` or `action_required`. Wait for them, two to five
+  minutes at a time (see *Waiting*); only `success` and `skipped` count as
+  passing.
 - **No CI at all?** An empty `statusCheckRollup` is not green until you know
   the PR should have no checks. Run *Checking for missing CI* below.
 
@@ -418,7 +443,10 @@ leaves you unable to tell which commit it read, so the review cannot count.
 ### 5. Wait for the re-review to finish
 
 Poll every 60–90 seconds with
-`scripts/review-runs.sh <number> <bot-login> <AUTO>`.
+`scripts/review-runs.sh <number> <bot-login> <AUTO>`, waiting between polls as
+*Waiting* says. With `<SUB>`, the wait can end early on a CI result or a push,
+but no event marks the end of the review itself: only the script does (see
+`references/event-streams.md` for why).
 
 **The comment is not the review.** The action posts a placeholder within
 seconds and **edits that same comment in place** when it finishes. A new bot
@@ -524,7 +552,8 @@ Entered from Step 1 whenever `statusCheckRollup` has failing checks.
    `pull_request`, which carries the PR's head ref. Do not "harmonise" the two
    lookups; they need opposite treatment.
 
-2. Fix the root cause in the code, commit, push, and wait for CI to re-run.
+2. Fix the root cause in the code, commit, push, and wait for CI to re-run
+   (see *Waiting*).
 3. **Return to Step 1**, not Step 4. The push made any earlier clean review
    stale, and the PR may also have untriaged threads; Step 1 catches both.
 
@@ -653,6 +682,9 @@ regardless of condition 2.
 reviews, so this loop can never produce `APPROVED`, and the PR's author cannot
 approve their own PR. Requiring it would loop forever.
 
+Nothing loops back from here on: delete `<SUB>` now if this run created it
+(see *Waiting*).
+
 **Report, don't claim.** The three conditions mean *your* work is done, not that
 the PR can merge. Read `references/merge-gates.md`, then check the base branch's
 actual rules:
@@ -676,7 +708,7 @@ At most **5** iterations, counted at every entry to Step 1. The cap is the
 backstop for every other rule here, so it has to count the cheapest cycle
 (Step 1 ⇄ CI fixes) as well as the expensive one (a full review round).
 
-When you hit it, stop and report: what is still open, what you tried, and where
-you think it is stuck. Typical cases are a rebut → re-review → same finding
-cycle, a triage call that keeps misfiring, or a CI failure you cannot fix. Do not
-keep looping silently.
+When you hit it, delete `<SUB>` if this run created it, then stop and report:
+what is still open, what you tried, and where you think it is stuck. Typical
+cases are a rebut → re-review → same finding cycle, a triage call that keeps
+misfiring, or a CI failure you cannot fix. Do not keep looping silently.
