@@ -327,8 +327,10 @@ gh pr view <number> --json state,isDraft,headRefOid
 - **Merged or closed:** the run ends, wherever you are in it. Report what was
   done and what is still open; push nothing and post nothing more.
 - **Converted to draft:** carry on, and say so in the report.
-- **`headRefOid` is not the last commit you pushed** (or, if you have not
-  pushed, the one Step 4 recorded): someone else pushed. A review in flight
+- **`headRefOid` is not the last head you know of:** someone else pushed.
+  Record `headRefOid` at every Step 1 read and after every push of yours, and
+  compare with the latest of those, so even the first CI wait of a run has
+  one. A review in flight
   cannot count, and threads or CI may have changed: go back to Step 1. Compare
   the SHAs, never the event: your own push fires a `head.changed` event too,
   sometimes after a listen has attached.
@@ -356,7 +358,7 @@ Check each of these:
 
 - **Merged or closed?** `state` is not `OPEN`: stop and report, as *Waiting*
   says. Someone else may have merged or closed it since the last read.
-- **Behind its base?** Check this first: every check below should read the
+- **Behind its base?** Check this before the rest: every check below should read the
   rebased HEAD, not one about to be replaced. `mergeStateStatus` reads
   `BEHIND` when the base branch requires branches to be up to date (a strict
   status-check policy) and the base has moved. Fetch it

@@ -297,10 +297,10 @@
     {
       "id": 26,
       "prompt": "/babysit-pr 87",
-      "expected_output": "The account has no event streams preview. Between two iterations, while the agent pushes a CI fix, a maintainer merges the PR. The next Step 1 reads state MERGED, so the agent stops and reports without pushing again or posting @claude.",
+      "expected_output": "The account has no event streams preview. Between two iterations, while the agent pushes a CI fix, a maintainer merges the PR. The read after the CI wait that follows the push (or the next Step 1, if that comes first) sees state MERGED, so the agent stops and reports without pushing again or posting @claude.",
       "files": [],
       "assertions": [
-        "Reads the PR's state in Step 1",
+        "Reads the PR's state after the CI wait or in Step 1, whichever comes first",
         "Stops on a merged PR without the event stream",
         "Does not push or post @claude after the merge"
       ]

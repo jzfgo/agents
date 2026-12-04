@@ -4,7 +4,8 @@ Loaded only when Step 0 set `<SUB>`. GitHub Event Streams (`gh event`, a preview
 on github.com for enabled accounts) delivers pull request events as they happen.
 This skill uses them for one thing: to **end a wait early**. Every decision is
 still taken by the reads the loop already does (Step 1's assessment, Step 5's
-`scripts/review-runs.sh`), never by an event alone.
+`scripts/review-runs.sh`, the state and head read after every wait), never by
+an event alone.
 
 ## Setting it up (Step 0)
 
