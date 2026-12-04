@@ -23,6 +23,11 @@ from this skill's directory. It needs `sh` and `jq`.
 - Otherwise use the harness you are running in. If you cannot tell, ask; do not
   guess.
 - For "all of them", run the steps below once per harness, one plan at a time.
+- For `claude`, the installer writes to `$CLAUDE_CONFIG_DIR` when it is set,
+  and to `~/.claude` otherwise. A session started with
+  `CLAUDE_CONFIG_DIR` passes it on to the script, so the install lands in that
+  session's folder. If the user asks for a different folder, add
+  `--config-dir <dir>` to every run in steps 2 and 3; it wins over the variable.
 
 ## 2. Plan
 
@@ -50,13 +55,18 @@ Code, that the statusline refreshes on the next message).
 
 | Harness | Files written | Notes |
 |---------|---------------|-------|
-| `claude` | `~/.claude/statusline-command.sh`, `statusLine` in `~/.claude/settings.json` | Usage and context come from the JSON Claude Code pipes in |
+| `claude` | `statusline-command.sh` and `statusLine` in `settings.json`, both in `--config-dir`, else `$CLAUDE_CONFIG_DIR`, else `~/.claude` | Usage and context come from the JSON Claude Code pipes in |
 | `agy` | `~/.gemini/statusline-command.sh`, `statusLine` in `~/.gemini/antigravity-cli/settings.json` | Picks the weekly quota bucket for the active model |
 | `codex` | `status_line` in the `[tui]` table of `~/.codex/config.toml` | Native items only: one row, no glyphs, no zmx/worktree/subdirectory |
 
 An existing entry that already points at this statusline is left as it is,
 extra keys (such as Antigravity's `"enabled": true`) included; only the script
-is refreshed. See `README.md` for what each segment shows.
+is refreshed. For `claude`, each config folder is its own install: the entry
+counts as this statusline only when it runs that folder's own
+`statusline-command.sh`. One that runs another folder's script exits 3 like any
+foreign statusline. The command keeps the `bash ~/.claude/statusline-command.sh`
+form in the default folder, is written relative to `~` under the home
+directory, and is absolute elsewhere. See `README.md` for what each segment shows.
 
 ## Upgrading from claude-watch
 
