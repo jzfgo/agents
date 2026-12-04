@@ -44,6 +44,40 @@
         "Does not run --yes",
         "Reports that nothing needs changing"
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "/statusline claude",
+      "expected_output": "Setup before the run: CLAUDE_CONFIG_DIR points at an empty temporary folder (e.g. $TMPDIR/claude-cfg). The plan shows '+ create script: <tmp>/statusline-command.sh' and '+ create settings: <tmp>/settings.json', whose proposed statusLine.command runs <tmp>/statusline-command.sh. Nothing under ~/.claude is planned or written. After a yes it applies with --yes and reports the two files in the temporary folder.",
+      "files": [],
+      "assertions": [
+        "Every path in the plan is under the CLAUDE_CONFIG_DIR folder, none under ~/.claude",
+        "The proposed command runs the CLAUDE_CONFIG_DIR folder's own statusline-command.sh",
+        "~/.claude/settings.json and ~/.claude/statusline-command.sh are unchanged (same checksum and mtime) after the run"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "/statusline claude",
+      "expected_output": "Setup before the run: CLAUDE_CONFIG_DIR points at a temporary folder whose settings.json has statusLine.command 'bash ~/.claude/statusline-command.sh', the script of another Claude Code install. Each config folder is its own install, so the plan exits 3; the skill shows the current statusLine and asks whether to replace it, and does not pass --replace without an explicit yes. On a yes, the command is pointed at the temporary folder's own script and ~/.claude is untouched.",
+      "files": [],
+      "assertions": [
+        "The plan exits 3 instead of treating another folder's script as this statusline",
+        "Shows the user the existing statusLine value",
+        "Does not pass --replace without an explicit yes",
+        "Nothing under ~/.claude is written"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "/statusline claude, but install it in /tmp/claude-alt",
+      "expected_output": "Setup before the run: CLAUDE_CONFIG_DIR points at another temporary folder. The skill runs scripts/install.sh claude --config-dir /tmp/claude-alt; the plan's paths are /tmp/claude-alt/statusline-command.sh and /tmp/claude-alt/settings.json, whose proposed statusLine.command is the absolute 'bash /tmp/claude-alt/statusline-command.sh'. The CLAUDE_CONFIG_DIR folder and ~/.claude are untouched. --config-dir is repeated in the --yes run.",
+      "files": [],
+      "assertions": [
+        "Passes --config-dir /tmp/claude-alt in both the plan and the --yes run",
+        "Every planned path is under /tmp/claude-alt, none under CLAUDE_CONFIG_DIR or ~/.claude",
+        "The proposed command is absolute, not relative to ~"
+      ]
     }
   ]
 }

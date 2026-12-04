@@ -1,11 +1,13 @@
 #!/bin/sh
 # install.sh — install or update a statusline for one harness.
 #
-# Usage: install.sh <claude|agy|codex> [--yes] [--replace]
+# Usage: install.sh <claude|agy|codex> [--yes] [--replace] [--config-dir <dir>]
 #
-#   (no flags)  plan only: print what would change and touch nothing
-#   --yes       apply the plan; settings files are backed up to <file>.bak first
-#   --replace   allow overwriting a statusline that is not this one
+#   (no flags)          plan only: print what would change and touch nothing
+#   --yes               apply the plan; settings files are backed up to <file>.bak first
+#   --replace           allow overwriting a statusline that is not this one
+#   --config-dir <dir>  claude only: install into <dir> instead of
+#                       $CLAUDE_CONFIG_DIR, or ~/.claude when that is unset
 #
 # Exit codes: 0 done or nothing to do, 1 error, 2 usage,
 #             3 a different statusline is already configured (rerun with --replace)
@@ -13,22 +15,27 @@
 # Example: install.sh claude && install.sh claude --yes
 set -eu
 
-usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 [ $# -ge 1 ] || usage
 harness=$1; shift
-yes=0; replace=0
-for arg in "$@"; do
-  case "$arg" in
+yes=0; replace=0; config_dir=
+while [ $# -gt 0 ]; do
+  case "$1" in
     --yes) yes=1 ;;
     --replace) replace=1 ;;
+    --config-dir) [ $# -ge 2 ] && [ -n "$2" ] || usage; config_dir=$2; shift ;;
+    --config-dir=?*) config_dir=${1#--config-dir=} ;;
     *) usage ;;
   esac
+  shift
 done
 
 here=$(cd "$(dirname "$0")/.." && pwd)
 assets="$here/assets/$harness"
 [ -d "$assets" ] || { echo "unknown harness: $harness (expected claude, agy or codex)" >&2; exit 2; }
+[ -z "$config_dir" ] || [ "$harness" = claude ] \
+  || { echo "--config-dir only applies to claude" >&2; exit 2; }
 command -v jq > /dev/null 2>&1 || { echo "jq is required" >&2; exit 1; }
 
 tmp=$(mktemp -d)
@@ -39,6 +46,7 @@ changes=0
 plan_file() {
   if [ ! -e "$2" ]; then
     echo "+ create $1: $2"; changes=$((changes + 1))
+    [ "$4" -eq 1 ] && sed 's/^/+/' "$3" || true
   elif cmp -s "$2" "$3"; then
     echo "= unchanged $1: $2"
   else
@@ -73,9 +81,38 @@ conflict() {
 case "$harness" in
   claude|agy)
     if [ "$harness" = claude ]; then
-      script="$HOME/.claude/statusline-command.sh"
-      settings="$HOME/.claude/settings.json"
-      cmd="bash ~/.claude/statusline-command.sh"
+      # --config-dir wins over CLAUDE_CONFIG_DIR, which wins over ~/.claude.
+      dir=${config_dir:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}
+      case "$dir" in
+        "~") dir=$HOME ;;
+        "~/"*) dir="$HOME/${dir#"~/"}" ;;
+        "~"*) echo "~user paths are not supported: $dir" >&2; exit 2 ;;
+        /*) ;;
+        *) dir="$PWD/$dir" ;;
+      esac
+      # Drop ./, ../ and trailing slashes so the command is spelled the same on
+      # every run; a folder still to be created keeps its spelling.
+      if [ -d "$dir" ]; then dir=$(cd "$dir" && pwd); fi
+      while [ "$dir" != / ] && [ "${dir%/}" != "$dir" ]; do dir=${dir%/}; done
+      script="$dir/statusline-command.sh"
+      settings="$dir/settings.json"
+      # The command Claude Code runs. Under $HOME it is written relative to ~,
+      # so the default folder keeps the historic "bash ~/.claude/..." form and
+      # existing installs see no diff; elsewhere it is absolute, quoted only
+      # when the path needs it.
+      case "$script" in
+        "$HOME"/*) rel="~/${script#"$HOME"/}" ;;
+        *) rel= ;;
+      esac
+      case "${rel#"~/"}" in
+        "" | *[!A-Za-z0-9._/+-]*)
+          case "$script" in
+            *[!A-Za-z0-9._/+-]*)
+              cmd="bash '$(printf '%s' "$script" | sed "s/'/'\\\\''/g")'" ;;
+            *) cmd="bash $script" ;;
+          esac ;;
+        *) cmd="bash $rel" ;;
+      esac
     else
       script="$HOME/.gemini/statusline-command.sh"
       settings="$HOME/.gemini/antigravity-cli/settings.json"
@@ -90,9 +127,13 @@ case "$harness" in
       echo '{}' > "$tmp/settings.json"
     fi
 
-    current=$(jq -r '.statusLine.command // empty' "$tmp/settings.json")
-    # Ours whether written with ~ or an absolute path; extra keys such as
-    # "enabled" are then kept, since only a missing or foreign entry is rewritten.
+    raw=$(jq -r '.statusLine.command // empty' "$tmp/settings.json")
+    current=$(printf '%s' "$raw" | tr -d "\"'")
+    [ "$raw" = "$cmd" ] && current=$script
+    # Ours only if it runs this folder's script, written with ~ or an absolute
+    # path, quoted or not; extra keys such as "enabled" are then kept. Each
+    # config folder is its own install: an entry running another folder's
+    # statusline-command.sh is foreign like any other command.
     case "$current" in
       *"$script"|*"~/${script#"$HOME"/}") ;;
       "")

@@ -7,6 +7,17 @@ native equivalent for Codex CLI. Formerly three repos: `claude-watch`,
 Install with `/statusline [claude|agy|codex]`, or by hand:
 `scripts/install.sh <harness>` prints the plan and `--yes` applies it.
 
+| Harness | Files written |
+|---------|---------------|
+| `claude` | `statusline-command.sh` and `statusLine` in `settings.json`, in `--config-dir <dir>`, else `$CLAUDE_CONFIG_DIR`, else `~/.claude` |
+| `agy` | `~/.gemini/statusline-command.sh`, `statusLine` in `~/.gemini/antigravity-cli/settings.json` |
+| `codex` | `status_line` in the `[tui]` table of `~/.codex/config.toml` |
+
+For a Claude Code install with its own config folder, run
+`CLAUDE_CONFIG_DIR=<dir> scripts/install.sh claude` or
+`scripts/install.sh claude --config-dir <dir>`. Each folder gets its own copy of
+the script, and its `settings.json` runs that copy.
+
 ## claude
 
 ![claude statusline](assets/claude/screenshot.png)
