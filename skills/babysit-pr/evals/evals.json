@@ -275,7 +275,7 @@
     {
       "id": 24,
       "prompt": "/babysit-pr 85",
-      "expected_output": "Event streams are available. While waiting in Step 5 for the requested re-review, a teammate pushes to the PR's head branch. After the wait, gh pr view shows a headRefOid that is neither the agent's last push nor the commit recorded in Step 4. Does not count the in-flight review, and goes back to Step 1 (a counted iteration) to re-assess and request a fresh review.",
+      "expected_output": "Event streams are available. While waiting in Step 5 for the requested re-review, a teammate pushes to the PR's head branch. After the wait, gh pr view shows a headRefOid that differs from the last head the agent recorded. Does not count the in-flight review, and goes back to Step 1 (a counted iteration) to re-assess and request a fresh review.",
       "files": [],
       "assertions": [
         "Compares headRefOid with the recorded SHA rather than trusting the event",
