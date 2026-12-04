@@ -260,6 +260,50 @@
         "Deletes the subscription it created",
         "Reports the merge and what was still open"
       ]
+    },
+    {
+      "id": 23,
+      "prompt": "/babysit-pr 84",
+      "expected_output": "Event streams are available and Step 0 created a subscription. Midway through, gh event listen exits 1 because the subscription is gone (expired or deleted elsewhere). Drops the subscription, waits with plain pauses for the rest of the run without retrying listen, and finishes the loop normally.",
+      "files": [],
+      "assertions": [
+        "Does not run gh event listen again after the non-zero exit",
+        "Does not stop or ask the user because of the failure",
+        "Completes the loop with plain pauses"
+      ]
+    },
+    {
+      "id": 24,
+      "prompt": "/babysit-pr 85",
+      "expected_output": "Event streams are available. While waiting in Step 5 for the requested re-review, a teammate pushes to the PR's head branch. After the wait, gh pr view shows a headRefOid that is neither the agent's last push nor the commit recorded in Step 4. Does not count the in-flight review, and goes back to Step 1 (a counted iteration) to re-assess and request a fresh review.",
+      "files": [],
+      "assertions": [
+        "Compares headRefOid with the recorded SHA rather than trusting the event",
+        "Does not count the in-flight review toward exit condition 2",
+        "Goes back to Step 1"
+      ]
+    },
+    {
+      "id": 25,
+      "prompt": "/babysit-pr 86",
+      "expected_output": "Event streams are available, and gh event subscription list already shows an active subscription for PR 86 with the same event types, from another run. create returns that id. Uses it for every wait, and at the end does NOT delete it.",
+      "files": [],
+      "assertions": [
+        "Lists existing subscriptions before creating one",
+        "Uses the returned id for gh event listen --subscription",
+        "Does not run gh event subscription delete on that id"
+      ]
+    },
+    {
+      "id": 26,
+      "prompt": "/babysit-pr 87",
+      "expected_output": "The account has no event streams preview. Between two iterations, while the agent pushes a CI fix, a maintainer merges the PR. The next Step 1 reads state MERGED, so the agent stops and reports without pushing again or posting @claude.",
+      "files": [],
+      "assertions": [
+        "Reads the PR's state in Step 1",
+        "Stops on a merged PR without the event stream",
+        "Does not push or post @claude after the merge"
+      ]
     }
   ]
 }

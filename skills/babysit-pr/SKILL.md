@@ -64,6 +64,14 @@ head branch) and `<DEFAULT>` (the repo's default branch). They may differ: in a
 git-flow repo, feature PRs target `develop` while the default branch is `main`, or
 the other way round. Every lookup below says which one it needs.
 
+Next, before anything below can send you to another section, check whether
+GitHub event streams are available to this account (a preview): run the check
+in `references/event-streams.md`'s *Setting it up*, and if it passes, create
+the run's one subscription as that section says and call its id `<SUB>`. If
+anything there fails, there is no `<SUB>`: the run waits as *Waiting*
+describes, unchanged. Every path waits on CI, *No review workflow*'s pass
+included, so this comes first.
+
 Find the review workflow **as the default branch has it**. That is the copy that
 `issue_comment` runs execute (Step 4's `@claude` is one), whatever the PR
 changes. Review events (`pull_request_review`, `pull_request_review_comment`)
@@ -112,13 +120,6 @@ gh pr diff <number> --name-only | grep -Fx "<WORKFLOW>"
 ```
 
 If it does, see *The PR edits the review workflow* below before going further.
-
-Last, check whether GitHub event streams are available to this account (a
-preview): run the check in `references/event-streams.md`'s *Setting it up*,
-and if it passes, create the run's one subscription as that section says and
-call its id `<SUB>`. If anything there fails, there is no `<SUB>`: the run
-waits as *Waiting* describes, unchanged. Do this before *No review workflow*,
-whose pass waits for CI too.
 
 ## No review workflow
 
@@ -316,9 +317,27 @@ returns early when CI finishes or the PR changes, and otherwise behaves like
 the pause. Either way the read after the wait decides what happens next, never
 the event.
 
-A merged or closed PR ends the run, wherever you are in it: report what was
-done and what is still open. However the run ends, delete `<SUB>` if this run
-created it (see *Cleaning up* in that reference).
+The read after every wait, with or without `<SUB>`, includes the PR's state
+and head, whatever else the waiting step reads:
+
+```bash
+gh pr view <number> --json state,isDraft,headRefOid
+```
+
+- **Merged or closed:** the run ends, wherever you are in it. Report what was
+  done and what is still open; push nothing and post nothing more.
+- **Converted to draft:** carry on, and say so in the report.
+- **`headRefOid` is not the last commit you pushed** (or, if you have not
+  pushed, the one Step 4 recorded): someone else pushed. A review in flight
+  cannot count, and threads or CI may have changed: go back to Step 1. Compare
+  the SHAs, never the event: your own push fires a `head.changed` event too,
+  sometimes after a listen has attached.
+
+A read after a wait is part of the step that waited, not a new Step 1, and
+does not count toward the iteration cap; only going back to Step 1 does.
+
+However the run ends, delete `<SUB>` if this run created it (see *Cleaning up*
+in that reference). Not before: a question to the user mid-run is not an end.
 
 ## The loop
 
@@ -328,13 +347,15 @@ time Step 1 begins**, including re-entries from *Handling CI failures*.
 ### 1. Assess the current state
 
 ```bash
-gh pr view <number> --json reviewDecision,mergeStateStatus,statusCheckRollup,reviews,comments,headRefOid
+gh pr view <number> --json state,reviewDecision,mergeStateStatus,statusCheckRollup,reviews,comments,headRefOid
 gh api "repos/{owner}/{repo}/pulls/<number>/comments" --paginate   # inline (per-line) comments
 scripts/review-runs.sh <number> <bot-login> <AUTO>                  # bot review comments + their runs
 ```
 
 Check each of these:
 
+- **Merged or closed?** `state` is not `OPEN`: stop and report, as *Waiting*
+  says. Someone else may have merged or closed it since the last read.
 - **Behind its base?** Check this first: every check below should read the
   rebased HEAD, not one about to be replaced. `mergeStateStatus` reads
   `BEHIND` when the base branch requires branches to be up to date (a strict
