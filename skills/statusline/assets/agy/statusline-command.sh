@@ -198,6 +198,9 @@ ctx_tokens_str=""
 if [ -n "$used" ]; then
   ctx_str="${used}%"
   ctx_used=$(echo "$input" | jq -r '(.context_window.current_usage.cache_read_input_tokens + .context_window.current_usage.cache_creation_input_tokens + .context_window.current_usage.input_tokens + .context_window.current_usage.output_tokens) // (.context.current_usage.input_tokens + .context.current_usage.output_tokens) // empty' 2>/dev/null)
+  # Both go into $(( )), which evaluates a value like a[$(cmd)] as an expression
+  # and runs cmd, so accept plain digits only.
+  case "$ctx_used$ctx_total" in *[!0-9]*) ctx_used= ;; esac
   if [ -n "$ctx_used" ] && [ -n "$ctx_total" ]; then
     ctx_used_k=$(( ctx_used / 1000 ))
     ctx_total_k=$(( ctx_total / 1000 ))
