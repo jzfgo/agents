@@ -141,14 +141,17 @@ those publish to a remote and need their own yes (step 5).
   accepted the offer.
 - Commit following the repo's convention, e.g.
   `docs: sync docs with <what shipped>`.
-- Push and open a PR only with the user's explicit yes to that: either their
-  request already asked for a push or a PR, or you ask after committing and
-  they say yes. Ask in its own question that names the branch and the remote;
-  never fold it into the fix-list approval. Without that yes, report the
-  branch and the commit and stop.
-- With that yes, if the repo has its own shipping skill (such as `ship`), or a
-  guide that tells agents to push and open the PR themselves (a ship guide),
-  finish through it: that is how its changes land. Follow its steps up to
-  opening the PR and skip any that merge, enable auto-merge, release or
-  deploy: those are the user's call, not this one's. Without one, push the
-  branch and open the PR yourself.
+- Push only with the user's explicit yes to a push, and open a PR only with
+  their explicit yes to a PR: either their request already asked for it, or
+  you ask after committing and they say yes. A yes to a push alone opens no
+  PR. Ask in its own question that names the branch and the remote; never
+  fold it into the fix-list approval. Without that yes, report the branch and
+  the commit and stop. A non-interactive run has nobody to ask, so it always
+  stops there unless its request asked for the push or the PR.
+- With a yes to the PR, if the repo has its own shipping skill (such as
+  `ship`), or a guide that tells agents to push and open the PR themselves (a
+  ship guide), finish through it: that is how its changes land. Follow its
+  steps up to opening the PR and skip any that merge, enable auto-merge,
+  release or deploy: those are the user's call, not this one's. Without one,
+  push the branch and open the PR yourself. With a yes to the push only, push
+  the branch and stop.
