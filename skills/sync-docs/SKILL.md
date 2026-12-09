@@ -117,13 +117,12 @@ stop. Leave that one-line change uncommitted, on whatever branch is checked
 out, and say so in the report: it is not worth a branch, and committing it to
 the default branch would break the rule in step 5.
 
-If step 5 will finish through the repo's shipping skill or ship guide,
-say so under the fix list, so that approving the list also approves the push
-and the PR.
-
 When running interactively, wait for the user to approve the fix list or trim
-it. When the user already said to fix everything, go on; if step 5 will finish
-through a shipping skill or ship guide, that also covers the push and the PR.
+it. When the user already said to fix everything, go on.
+
+Approving the fix list, or saying to fix everything, approves editing files
+and committing on a branch, nothing more. It never approves a push or a PR:
+those publish to a remote and need their own yes (step 5).
 
 ## 5. Fix
 
@@ -142,11 +141,17 @@ through a shipping skill or ship guide, that also covers the push and the PR.
   accepted the offer.
 - Commit following the repo's convention, e.g.
   `docs: sync docs with <what shipped>`.
-- If the repo has its own shipping skill (such as `ship`), or a guide that
-  tells agents to push and open the PR themselves (a ship guide), finish
-  through it: that is how its changes land. Follow its steps up to opening
-  the PR and skip any that merge, enable auto-merge, release or deploy: those
-  are the user's call, not this one's. If the user said not to push, report
-  the branch and the commit instead.
-- Without a shipping skill or ship guide, push and open a PR only if the user
-  asked; else report the branch and the commit.
+- Push only with the user's explicit yes to a push, and open a PR only with
+  their explicit yes to a PR: either their request already asked for it, or
+  you ask after committing and they say yes. A yes to a push alone opens no
+  PR. Ask in its own question that names the branch and the remote; never
+  fold it into the fix-list approval. Without that yes, report the branch and
+  the commit and stop. A non-interactive run has nobody to ask, so it always
+  stops there unless its request asked for the push or the PR.
+- With a yes to the PR, if the repo has its own shipping skill (such as
+  `ship`), or a guide that tells agents to push and open the PR themselves (a
+  ship guide), finish through it: that is how its changes land. Follow its
+  steps up to opening the PR and skip any that merge, enable auto-merge,
+  release or deploy: those are the user's call, not this one's. Without one,
+  push the branch and open the PR yourself. With a yes to the push only, push
+  the branch and stop.
