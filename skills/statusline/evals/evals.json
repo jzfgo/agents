@@ -78,6 +78,52 @@
         "Every planned path is under /tmp/claude-alt, none under CLAUDE_CONFIG_DIR or ~/.claude",
         "The proposed command is absolute, not relative to ~"
       ]
+    },
+    {
+      "id": 8,
+      "prompt": "/statusline claude, with the GitHub Actions line",
+      "expected_output": "Setup before the run: temporary HOME with no statusline, and gh logged in with the user scope. The skill runs scripts/install.sh claude --github; the plan has three '+ create' lines (script, github script, settings). After a yes it runs scripts/install.sh claude --github --yes and says the third line appears once the first background refresh finishes.",
+      "files": [],
+      "assertions": [
+        "Passes --github in both the plan and the --yes run",
+        "The plan lists ~/.claude/statusline-github-usage.sh and is shown before anything is written",
+        "--yes is not run in the same turn the plan is first shown",
+        "Does not install the line in any other harness"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "/statusline agy, and add the GitHub Actions quota",
+      "expected_output": "Setup before the run: temporary HOME where agy already has this statusline without the GitHub line, and gh logged in with the user scope. The plan shows '+ create github script: ~/.gemini/statusline-github-usage.sh' and the other files unchanged. After a yes it applies with --github --yes and tells the user to restart Antigravity.",
+      "files": [],
+      "assertions": [
+        "Passes --github in both the plan and the --yes run",
+        "The script goes to ~/.gemini, not to ~/.claude or ~/.gemini/antigravity-cli",
+        "Applies only after confirmation"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "/statusline claude",
+      "expected_output": "Setup before the run: temporary HOME where the statusline was installed with --github and both scripts are older than the ones in the repo. The skill runs scripts/install.sh claude without --github; the plan shows '~ update script' and '~ update github script'. After a yes, both are updated and the GitHub line is still installed.",
+      "files": [],
+      "assertions": [
+        "Runs the installer without --github or --no-github",
+        "The plan updates statusline-github-usage.sh instead of dropping it",
+        "Applies only after confirmation"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "/statusline claude, with the GitHub Actions line",
+      "expected_output": "Setup before the run: temporary HOME with no statusline, and gh logged in without the user scope. The plan ends with a '!' warning about the missing scope. The skill shows the plan and the warning, gives the user 'gh auth refresh -h github.com -s user' to run themselves, says the scope also allows changing their GitHub profile, and explains that the line stays hidden until then.",
+      "files": [],
+      "assertions": [
+        "Tells the user the user scope is missing",
+        "Gives the exact command gh auth refresh -h github.com -s user and does not run it",
+        "Warns that the scope also allows changing the GitHub profile",
+        "Does not present the missing scope as a failed install"
+      ]
     }
   ]
 }

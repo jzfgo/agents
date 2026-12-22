@@ -39,7 +39,7 @@
     },
     {
       "name": "statusline",
-      "description": "Install or update a two-line statusline (repo, worktree, branch, model, usage, context) for Claude Code, Antigravity CLI or Codex CLI",
+      "description": "Install or update a two-line statusline (repo, worktree, branch, model, usage, context) for Claude Code, Antigravity CLI or Codex CLI, with an optional GitHub Actions quota line",
       "source": "./skills/statusline",
       "category": "productivity"
     }

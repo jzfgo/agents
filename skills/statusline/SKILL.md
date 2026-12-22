@@ -4,7 +4,8 @@ description: >-
   Install or update a two-line statusline (host, zmx session, repo,
   worktree, branch, subdirectory, model and effort, 5h/7d usage with reset
   countdowns, context window) for Claude Code (`claude`), Antigravity CLI
-  (`agy`) or Codex CLI (`codex`, native single-row items). Invoke with
+  (`agy`) or Codex CLI (`codex`, native single-row items), with an optional
+  third line for the GitHub Actions quota on `claude` and `agy`. Invoke with
   /statusline, optionally naming the harness. Shows a plan and asks before
   writing; never overwrites someone else's statusline without consent. Not for
   designing a new statusline, shell prompts such as starship, or tmux/zmx
@@ -15,7 +16,8 @@ disable-model-invocation: true
 # Statusline
 
 Install the statusline for one harness with `scripts/install.sh`, run by path
-from this skill's directory. It needs `sh` and `jq`.
+from this skill's directory. It needs `sh` and `jq`; the optional GitHub line
+also needs `gh`.
 
 ## 1. Pick the harness
 
@@ -29,10 +31,29 @@ from this skill's directory. It needs `sh` and `jq`.
   session's folder. If the user asks for a different folder, add
   `--config-dir <dir>` to every run in steps 2 and 3; it wins over the variable.
 
+### Optional GitHub Actions line (`claude` and `agy`)
+
+Off by default, because it makes network calls and needs `gh` with the `user`
+scope. Add it only when the user asks for it, one harness at a time.
+
+- Add: pass `--github` in steps 2 and 3. Later runs keep the line and update its
+  script without the flag, so never add the flag "to be safe" on an update.
+- Remove: pass `--no-github` in steps 2 and 3. It affects that harness only and
+  leaves the shared cache alone.
+- `codex` rejects both flags with exit 2: explain that it only has native items
+  in a single row.
+
+With `--github` the installer checks `gh` and prints lines starting with `!` when
+something would keep the line hidden. They do not block the install. Show them to
+the user. When the `user` scope is missing, give them
+`gh auth refresh -h github.com -s user` to run themselves, and say that the scope
+also lets `gh` change their GitHub profile. Never run it for them.
+
 ## 2. Plan
 
 Run `scripts/install.sh <harness>` with no flags. It changes nothing and prints
-one line per file (`+ create`, `~ update` with a diff, `= unchanged`).
+one line per file (`+ create`, `~ update` with a diff, `= unchanged`,
+`- remove`).
 
 - Output `already up to date`: tell the user and stop.
 - Exit 3: a different statusline is already configured. Show the user the
@@ -47,7 +68,7 @@ turn you first show the plan.
 ## 3. Apply
 
 After a yes, run `scripts/install.sh <harness> --yes` (plus `--replace` if
-agreed). Settings files are backed up to `<file>.bak` before being written.
+agreed, and the same `--github` or `--no-github` as in the plan). Settings files are backed up to `<file>.bak` before being written.
 Report what changed and tell the user to restart the harness (or, for Claude
 Code, that the statusline refreshes on the next message).
 
@@ -57,6 +78,7 @@ Code, that the statusline refreshes on the next message).
 |---------|---------------|-------|
 | `claude` | `statusline-command.sh` and `statusLine` in `settings.json`, both in `--config-dir`, else `$CLAUDE_CONFIG_DIR`, else `~/.claude` | Usage and context come from the JSON Claude Code pipes in |
 | `agy` | `~/.gemini/statusline-command.sh`, `statusLine` in `~/.gemini/antigravity-cli/settings.json` | Picks the weekly quota bucket for the active model |
+| `claude`, `agy` with `--github` | Also `statusline-github-usage.sh`, next to that harness's `statusline-command.sh` | Third line: Actions quota used, today's minutes, forecast, amount billed. Hidden until the first refresh succeeds |
 | `codex` | `status_line` in the `[tui]` table of `~/.codex/config.toml` | Native items only: one row, no glyphs, no zmx/worktree/subdirectory |
 
 An existing entry that already points at this statusline is left as it is,
@@ -80,5 +102,5 @@ plan-and-confirm step as above.
 
 - Never edit the statusline scripts in the user's home directory; change
   `assets/` in this repo and reinstall.
-- Optional runtime dependencies (`git`, `zmx`, a Nerd Font) are not installed by
+- Optional runtime dependencies (`git`, `gh`, `zmx`, a Nerd Font) are not installed by
   this skill. Mention a Nerd Font if the user reports boxes instead of icons.
