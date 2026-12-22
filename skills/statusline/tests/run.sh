@@ -104,6 +104,10 @@ export HOME=$T/two; mkdir $HOME; for h in claude agy; do inst $h --github --yes 
 inst claude --no-github --yes >/dev/null; ok "removal leaves agy" '[ -e $HOME/.gemini/statusline-github-usage.sh ] && [ ! -e $HOME/.claude/statusline-github-usage.sh ]'
 P="$T/with space/cfg"; inst claude --config-dir "$P" --github --yes >/dev/null; ok "space dir" '[ -e "$P/statusline-github-usage.sh" ] && inst claude --config-dir "$P" | grep -q "already up"'
 inst claude --config-dir "$P" --no-github --yes >/dev/null; ok "space dir removal" '[ ! -e "$P/statusline-github-usage.sh" ]'
+# The first run sees no folder and the second one does: both must spell it the same.
+for d in "$T//slash-a/cfg" "$T/slash-b//cfg/"; do inst claude --config-dir "$d" --yes >/dev/null; ok "double slash in $d" 'inst claude --config-dir "$d" 2>&1 | grep -q "already up"'; done
+for h in "$T//home-c" "$T/home-d/"; do mkdir "$h"; HOME=$h inst claude --yes >/dev/null; ok "HOME=$h" 'HOME=$h inst claude 2>&1 | grep -q "already up" && grep -q "bash ~/.claude/statusline-command.sh" "$h/.claude/settings.json"'; done
+mkdir "$T/slash-e"; echo "{\"statusLine\":{\"command\":\"bash $T//slash-e/statusline-command.sh\"}}" > "$T/slash-e/settings.json"; ok "entry written with a double slash" 'inst claude --config-dir "$T/slash-e" >/dev/null 2>&1'
 CLAUDE_CONFIG_DIR=$T/env inst claude --github --yes >/dev/null; ok "CLAUDE_CONFIG_DIR" '[ -e $T/env/statusline-github-usage.sh ]'
 for a in "codex --github" "codex --no-github" "shared" "claude --github --no-github" "nope"; do o=$(inst $a 2>&1 >/dev/null); rc=$?; ok "rc2 + message: $a" '[ $rc -eq 2 ] && [ -n "$o" ]'; done
 inst codex --yes >/dev/null; ok "codex still installs" 'grep -q status_line $HOME/.codex/config.toml'
