@@ -123,6 +123,8 @@ check_github() {
 case "$harness" in
   claude|agy)
     if [ "$harness" = claude ]; then
+      # Same spelling rule as for $dir below, or the two would not match.
+      HOME=$(printf '%s' "$HOME" | tr -s / | sed 's|\(.\)/$|\1|')
       # --config-dir wins over CLAUDE_CONFIG_DIR, which wins over ~/.claude.
       dir=${config_dir:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}
       case "$dir" in
@@ -132,9 +134,10 @@ case "$harness" in
         /*) ;;
         *) dir="$PWD/$dir" ;;
       esac
-      # Drop ./, ../ and trailing slashes so the command is spelled the same on
-      # every run; a folder still to be created keeps its spelling.
+      # Drop ./, ../ and repeated or trailing slashes so the command is spelled the
+      # same on every run; a folder still to be created keeps its ./ and ../.
       if [ -d "$dir" ]; then dir=$(cd "$dir" && pwd); fi
+      dir=$(printf '%s' "$dir" | tr -s /)
       while [ "$dir" != / ] && [ "${dir%/}" != "$dir" ]; do dir=${dir%/}; done
       script="$dir/statusline-command.sh"
       settings="$dir/settings.json"
@@ -170,7 +173,7 @@ case "$harness" in
     fi
 
     raw=$(jq -r '.statusLine.command // empty' "$tmp/settings.json")
-    current=$(printf '%s' "$raw" | tr -d "\"'")
+    current=$(printf '%s' "$raw" | tr -d "\"'" | tr -s /)
     [ "$raw" = "$cmd" ] && current=$script
     # Ours only if it runs this folder's script, written with ~ or an absolute
     # path, quoted or not; extra keys such as "enabled" are then kept. Each
