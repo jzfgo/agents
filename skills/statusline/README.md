@@ -132,9 +132,9 @@ Codex renders its status line from built-in items, so there is no script:
 [`assets/codex/config.toml`](assets/codex/config.toml) sets `tui.status_line` to
 `hostname`, `project-root`, `git-branch`, `model-with-reasoning`,
 `context-used`, `five-hour-limit` and `weekly-limit`. It is a single row, so it
-cannot reproduce the two-line layout, the GitHub Actions line, the glyphs, the zmx session, the worktree
-name or the subdirectory. Items can be reordered with `/statusline` inside
-Codex; see the [Codex configuration reference](https://developers.openai.com/codex/config-reference/).
+cannot reproduce the two-line layout, the GitHub Actions line, the glyphs, the
+zmx session, the worktree name or the subdirectory. Items can be reordered with
+`/statusline` inside Codex; see the [Codex configuration reference](https://developers.openai.com/codex/config-reference/).
 
 ## Dependencies
 

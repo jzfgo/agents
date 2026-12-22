@@ -151,25 +151,27 @@ usage=$(gh api "users/$user/settings/billing/usage?year=$year&month=${month#0}")
 # Only private repos use up the quota.
 private=$(gh api --paginate 'user/repos?visibility=private&affiliation=owner&per_page=100' --jq '.[].name') || exit 1
 
-# "<repo> <dollars this month> <dollars today>" per private repo.
+# "<repo> <dollars this month> <dollars today>" per private repo. The defaults here
+# and below keep one item with a null field from stopping every refresh.
 per_repo=$(printf '%s' "$usage" | jq -r --arg private "$private" --arg today "$today" '
   ($private | split("\n") | map(select(. != ""))) as $p
   | [.usageItems[]
-     | select((.product | ascii_downcase) == "actions" and (.unitType | ascii_downcase) == "minutes")
+     | select((.product // "" | ascii_downcase) == "actions" and (.unitType // "" | ascii_downcase) == "minutes")
      | .repositoryName |= ((. // "") | split("/") | last // "")
      | select(.repositoryName as $r | $p | index($r))]
   | group_by(.repositoryName)[]
-  | "\(.[0].repositoryName) \(map(.grossAmount) | add) \(map(select(.date | startswith($today)) | .grossAmount) | add // 0)"') || exit 1
+  | "\(.[0].repositoryName) \(map(.grossAmount) | add // 0) \(map(select(.date // "" | startswith($today)) | .grossAmount) | add // 0)"') || exit 1
 
 # The usage report includes Dependabot's own jobs, which GitHub does not count
-# towards the quota. Their length is taken from the run, one job per run. A failed
-# query stops the refresh: taking it as zero would inflate the percentage.
+# towards the quota (same page as the plan amounts above). Their length is taken from
+# the run, one job per run. A failed query stops the refresh: taking it as zero would
+# inflate the percentage.
 net=$(
   printf '%s\n' "$per_repo" | while read -r repo usd usd_today; do
     [ -n "$repo" ] || continue
     free=$(gh api --paginate "repos/$user/$repo/actions/runs?event=dynamic&created=%3E%3D$year-$month-01&per_page=100" --jq '
       .workflow_runs[]
-      | select(.path | startswith("dynamic/dependabot/"))
+      | select((.path // "" | startswith("dynamic/dependabot/")) and .run_started_at and .updated_at)
       | {day: .created_at[0:10], min: (((.updated_at | fromdate) - (.run_started_at | fromdate)) / 60 | ceil)}' < /dev/null) || exit 1
     printf '%s\n' "$free" | jq -sc --argjson usd "$usd" --argjson usd_today "$usd_today" \
       --argjson rate "$LINUX_USD_PER_MIN" --arg today "$today" '

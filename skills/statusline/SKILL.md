@@ -8,8 +8,8 @@ description: >-
   third line for the GitHub Actions quota on `claude` and `agy`. Invoke with
   /statusline, optionally naming the harness. Shows a plan and asks before
   writing; never overwrites someone else's statusline without consent. Not for
-  designing a new statusline, shell prompts such as starship, or tmux/zmx
-  status bars.
+  designing a new statusline, shell prompts such as starship, tmux/zmx
+  status bars, or answering how much GitHub quota is left.
 disable-model-invocation: true
 ---
 
@@ -68,9 +68,11 @@ turn you first show the plan.
 ## 3. Apply
 
 After a yes, run `scripts/install.sh <harness> --yes` (plus `--replace` if
-agreed, and the same `--github` or `--no-github` as in the plan). Settings files are backed up to `<file>.bak` before being written.
-Report what changed and tell the user to restart the harness (or, for Claude
-Code, that the statusline refreshes on the next message).
+agreed, and the same `--github` or `--no-github` as in the plan). Settings files
+are backed up to `<file>.bak` before being written. Report what changed and tell
+the user to restart the harness (or, for Claude Code, that the statusline
+refreshes on the next message). After adding the GitHub line, say that it appears
+once the first background refresh finishes.
 
 ## What each harness gets
 
