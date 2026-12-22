@@ -136,6 +136,13 @@ cannot reproduce the two-line layout, the GitHub Actions line, the glyphs, the
 zmx session, the worktree name or the subdirectory. Items can be reordered with
 `/statusline` inside Codex; see the [Codex configuration reference](https://developers.openai.com/codex/config-reference/).
 
+## Tests
+
+[`tests/run.sh`](tests/run.sh) checks the installer (mostly the `--github` paths)
+and the GitHub Actions line under bash and, if installed, dash. It uses a temporary
+home and a fake `gh` and clock, so it touches neither your installs nor the network.
+No CI runs it: run it by hand after changing `scripts/` or `assets/`.
+
 ## Dependencies
 
 - `jq`
