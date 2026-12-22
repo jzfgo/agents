@@ -2,12 +2,17 @@
 # install.sh — install or update a statusline for one harness.
 #
 # Usage: install.sh <claude|agy|codex> [--yes] [--replace] [--config-dir <dir>]
+#                   [--github | --no-github]
 #
 #   (no flags)          plan only: print what would change and touch nothing
 #   --yes               apply the plan; settings files are backed up to <file>.bak first
 #   --replace           allow overwriting a statusline that is not this one
 #   --config-dir <dir>  claude only: install into <dir> instead of
 #                       $CLAUDE_CONFIG_DIR, or ~/.claude when that is unset
+#   --github            claude and agy only: add the optional GitHub Actions line. It
+#                       makes network calls through gh, which needs the "user" scope.
+#                       Later runs keep and update it without repeating the flag
+#   --no-github         claude and agy only: remove that line from this harness
 #
 # Exit codes: 0 done or nothing to do, 1 error, 2 usage,
 #             3 a different statusline is already configured (rerun with --replace)
@@ -15,15 +20,16 @@
 # Example: install.sh claude && install.sh claude --yes
 set -eu
 
-usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 
 [ $# -ge 1 ] || usage
 harness=$1; shift
-yes=0; replace=0; config_dir=
+yes=0; replace=0; config_dir=; github=
 while [ $# -gt 0 ]; do
   case "$1" in
     --yes) yes=1 ;;
     --replace) replace=1 ;;
+    --github|--no-github) [ -z "$github" ] || [ "$github" = "$1" ] || usage; github=$1 ;;
     --config-dir) [ $# -ge 2 ] && [ -n "$2" ] || usage; config_dir=$2; shift ;;
     --config-dir=?*) config_dir=${1#--config-dir=} ;;
     *) usage ;;
@@ -32,10 +38,16 @@ while [ $# -gt 0 ]; do
 done
 
 here=$(cd "$(dirname "$0")/.." && pwd)
+# By name, not by folder: assets/shared is not a harness.
+case "$harness" in
+  claude|agy|codex) ;;
+  *) echo "unknown harness: $harness (expected claude, agy or codex)" >&2; exit 2 ;;
+esac
 assets="$here/assets/$harness"
-[ -d "$assets" ] || { echo "unknown harness: $harness (expected claude, agy or codex)" >&2; exit 2; }
 [ -z "$config_dir" ] || [ "$harness" = claude ] \
   || { echo "--config-dir only applies to claude" >&2; exit 2; }
+[ -z "$github" ] || [ "$harness" != codex ] \
+  || { echo "$github only applies to claude and agy: codex has a single row of native items" >&2; exit 2; }
 command -v jq > /dev/null 2>&1 || { echo "jq is required" >&2; exit 1; }
 
 tmp=$(mktemp -d)
@@ -76,6 +88,36 @@ conflict() {
   printf '%s\n' "$2" | sed 's/^/    /' >&2
   echo "  rerun with --replace to overwrite it (the file is backed up first)" >&2
   exit 3
+}
+
+# check_github: warn, without failing, about whatever would keep the line hidden.
+check_github() {
+  if ! command -v gh > /dev/null 2>&1; then
+    echo "! gh is not installed: the GitHub line stays hidden until it is, and logged in" >&2
+    return 0
+  fi
+  if ! account=$(gh api user --jq '"\(.login) \(.plan.name // "")"' 2> "$tmp/gh.err"); then
+    echo "! gh cannot read your GitHub account, so the GitHub line stays hidden:" >&2
+    sed 's/^/    /' "$tmp/gh.err" >&2
+    echo "  if you are not logged in, run: gh auth login -h github.com -s user" >&2
+    return 0
+  fi
+  if ! gh api "users/${account%% *}/settings/billing/usage" > /dev/null 2> "$tmp/gh.err"; then
+    if grep -Eq 'HTTP 40[34]|scope' "$tmp/gh.err"; then
+      echo '! gh lacks the "user" scope, so the GitHub line stays hidden. To add it, run:' >&2
+      echo "    gh auth refresh -h github.com -s user" >&2
+      echo "  that scope also lets gh change your GitHub profile" >&2
+    else
+      echo "! gh cannot read your GitHub billing usage, so the GitHub line stays hidden:" >&2
+      sed 's/^/    /' "$tmp/gh.err" >&2
+    fi
+    return 0
+  fi
+  case "${account#* }" in
+    free|pro) ;;
+    *) [ -n "${GH_ACTIONS_INCLUDED_USD:-}" ] \
+         || echo "! unknown GitHub plan \"${account#* }\": the GitHub line stays hidden unless GH_ACTIONS_INCLUDED_USD is set" >&2 ;;
+  esac
 }
 
 case "$harness" in
@@ -147,10 +189,24 @@ case "$harness" in
     [ -e "$tmp/new.json" ] || cp "$tmp/settings.json" "$tmp/new.json"
 
     plan_file script "$script" "$assets/statusline-command.sh" 0
+    # The optional GitHub line is on when its script sits next to the statusline.
+    gh_script="$(dirname "$script")/statusline-github-usage.sh"
+    if [ -z "$github" ] && [ -e "$gh_script" ]; then github=--github; keep=1; else keep=0; fi
+    if [ "$github" = --github ]; then
+      plan_file "github script" "$gh_script" "$here/assets/shared/statusline-github-usage.sh" 0
+    elif [ "$github" = --no-github ] && [ -e "$gh_script" ]; then
+      echo "- remove github script: $gh_script (kept as .bak)"; changes=$((changes + 1))
+    fi
     plan_file settings "$settings" "$tmp/new.json" 1
+    [ "$github" != --github ] || [ "$keep" -eq 1 ] || check_github
 
     if [ "$yes" -eq 1 ] && [ "$changes" -gt 0 ]; then
       write_file "$script" "$assets/statusline-command.sh" 755
+      if [ "$github" = --github ]; then
+        write_file "$gh_script" "$here/assets/shared/statusline-github-usage.sh" 755
+      elif [ -e "$gh_script" ]; then
+        mv -f "$gh_script" "$gh_script.bak"
+      fi
       write_file "$settings" "$tmp/new.json" 600
     fi
     ;;

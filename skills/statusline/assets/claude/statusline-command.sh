@@ -296,3 +296,10 @@ if [ -n "$ctx_str" ]; then
   [ -n "$ctx_tokens_str" ] && printf " \033[2m\033[90m(%s)\033[0m" "$ctx_tokens_str"
   line2_empty=0
 fi
+
+# line 3 (optional): GitHub Actions quota. install.sh --github puts the script next
+# to this one; it prints from a cache and never waits for the network.
+gh_script="$(dirname "$0")/statusline-github-usage.sh"
+if [ -f "$gh_script" ]; then
+  sh "$gh_script" --line || :
+fi

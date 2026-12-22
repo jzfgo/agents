@@ -1,0 +1,185 @@
+#!/bin/bash
+# Tests for install.sh and the GitHub Actions line. Run by hand; no CI runs them.
+#
+# Usage: tests/run.sh                                       everything, in parallel (~15 s)
+#        tests/run.sh installer                             one part
+#        tests/run.sh both <bash|dash>                      two harnesses sharing a cache
+#        tests/run.sh line <bash|dash> <claude|agy|space>   the line and its refresh
+#
+# Needs jq. HOME, the cache, gh and the clock are all fakes inside a temporary
+# folder, so nothing touches the real installs or the network. The folder is left
+# behind for inspection; the system clears it with the rest of its temporary files.
+# Exits 1 if any check fails.
+
+K=$(cd "$(dirname "$0")/.." && pwd) || exit 1
+command -v jq > /dev/null || { echo "jq is required" >&2; exit 1; }
+T=$(mktemp -d "${TMPDIR:-/tmp}/statusline-tests.XXXXXX") && [ -d "$T" ] || exit 1
+T=$(cd "$T" && pwd) || exit 1      # macOS ends TMPDIR in a slash; drop the double one
+
+if [ $# -eq 0 ]; then
+  shells=bash
+  if command -v dash > /dev/null; then shells='bash dash'; else echo "dash not found: only bash is tested"; fi
+  pids=()
+  start() { "$0" "$@" > "$T/$(echo "$*" | tr ' ' -).log" 2>&1 < /dev/null & pids+=($!); }
+  start installer
+  for shell in $shells; do
+    start both "$shell"
+    for where in claude agy space; do start line "$shell" "$where"; done
+  done
+  rc=0
+  for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
+  cat "$T"/*.log
+  [ "$rc" -eq 0 ] && echo "all passed" || echo "FAILED (logs in $T)"
+  exit "$rc"
+fi
+
+case "$*" in
+  installer|'both bash'|'both dash') ;;
+  'line bash claude'|'line bash agy'|'line bash space') ;;
+  'line dash claude'|'line dash agy'|'line dash space') ;;
+  *) sed -n '4,7s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+esac
+s=${2-}
+export HOME=$T/home; mkdir "$HOME" || exit 1     # never the real one, from here on
+unset CLAUDE_CONFIG_DIR GH_ACTIONS_INCLUDED_USD GH_TOKEN XDG_CACHE_HOME
+pass=0; fail=0
+ok() { if eval "$2"; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL: $1"; fi; }
+finish() { echo "$*: pass=$pass fail=$fail"; [ "$fail" -eq 0 ]; exit; }
+
+mkdir "$T/bin"
+cat > "$T/bin/gh" <<'G'
+#!/bin/sh
+echo "$*" >> "$FAKE/log"
+[ -s "$FAKE/slow" ] && sleep 1
+[ -s "$FAKE/fail" ] && { echo "HTTP 500" >&2; exit 1; }
+q=; j=; for a; do [ -n "$q" ] && { j=$a; q=; }; [ "$a" = --jq ] && q=1; done
+out() { if [ -n "$j" ]; then jq -r "$j"; else cat; fi; }
+case "$*" in
+  "api user "*) if [ -s "$FAKE/noscope" ]; then echo '{"login":"octo"}'; else echo "{\"login\":\"octo\",\"plan\":{\"name\":\"$(cat "$FAKE/plan")\"}}"; fi | out ;;
+  *billing/usage*) [ -s "$FAKE/noscope" ] && { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; }; out < "$FAKE/usage" ;;
+  *user/repos*) out < "$FAKE/repos" ;;
+  *actions/runs*) [ -s "$FAKE/depfail" ] && exit 1; out < "$FAKE/runs" ;;
+esac
+G
+# The clock is the epoch in $FAKE/now. GNU and BSD date take it differently.
+if /bin/date -u -d @0 +%s > /dev/null 2>&1; then
+  at() { /bin/date -u -d "${1}Z" +%s > "$FAKE/now"; }; epoch_flag='-d @'
+else
+  at() { /bin/date -j -u -f %Y-%m-%dT%H:%M:%S "$1" +%s > "$FAKE/now"; }; epoch_flag='-r '
+fi
+cat > "$T/bin/date" <<G
+#!/bin/sh
+for a; do :; done
+exec /bin/date -u $epoch_flag"\$(cat "\$FAKE/now")" "\$a"
+G
+chmod +x "$T/bin/gh" "$T/bin/date"; export PATH=$T/bin:$PATH FAKE=$T/fake; mkdir "$FAKE"
+on() { echo 1 > "$FAKE/$1"; }; off() { : > "$FAKE/$1"; }
+off log; off slow; off fail; off noscope; off depfail; echo pro > $FAKE/plan
+item() { echo "{\"date\":\"$1T00:00:00Z\",\"product\":\"$2\",\"unitType\":\"$3\",\"repositoryName\":\"$4\",\"grossAmount\":$5,\"netAmount\":$6}"; }
+usage() { local IFS=,; echo "{\"usageItems\":[$*]}" > $FAKE/usage; }
+REPOS='[{"name":"alpha"},{"name":"beta"}]'; echo "$REPOS" > $FAKE/repos; echo '{"workflow_runs":[]}' > $FAKE/runs
+at 2026-11-16T00:00:00; usage "$(item 2026-11-02 actions Minutes alpha 6 0)"
+IN='{"model":{"display_name":"M"},"cwd":"/","context_window":{"used_percentage":5}}'
+inst() { sh "$K/scripts/install.sh" "$@"; }
+N=$K/assets/shared/statusline-github-usage.sh
+
+if [ "$1" = installer ]; then
+for h in claude agy; do
+  export HOME=$T/home-$h; mkdir $HOME; D=$HOME/.claude; [ $h = agy ] && D=$HOME/.gemini; G=$D/statusline-github-usage.sh
+  o=$(inst $h); ok "$h plan writes nothing" '[ -z "$(ls -A $HOME)" ]'; ok "$h off by default" '! echo "$o" | grep -q github'
+  inst $h --yes >/dev/null; ok "$h clean without" '[ -f $D/statusline-command.sh ] && [ ! -e $G ]'
+  ok "$h uptodate" 'inst $h --yes | grep -q "already up to date"'
+  o=$(inst $h --github 2>&1); ok "$h plan github" 'echo "$o" | grep -q "+ create github script: $G" && [ ! -e $G ]'
+  inst $h --github --yes >/dev/null; ok "$h installed" 'cmp -s $G $N && [ -x $G ]'
+  ok "$h second run" 'inst $h --yes | grep -q "already up to date" && inst $h --github | grep -q "already up to date"'
+  echo '# old' >> $G; o=$(inst $h); ok "$h update without flag" 'echo "$o" | grep -q "~ update github script"'
+  inst $h --yes >/dev/null; ok "$h updated + bak" 'cmp -s $G $N && grep -q "# old" $G.bak'
+  mkdir -p $HOME/.cache/statusline; echo x > $HOME/.cache/statusline/github
+  o=$(inst $h --no-github); ok "$h remove plan" 'echo "$o" | grep -q -- "- remove github script" && [ -e $G ]'
+  inst $h --no-github --yes >/dev/null; ok "$h removed, cache kept" '[ ! -e $G ] && [ -e $G.bak ] && [ -e $HOME/.cache/statusline/github ]'
+  ok "$h stays removed" 'inst $h | grep -q "already up to date" && inst $h --no-github | grep -q "already up to date"'
+  export HOME=$T/clean-$h; mkdir $HOME; inst $h --github --yes >/dev/null; ok "$h clean with" '[ $(find $HOME -type f | wc -l) -eq 3 ]'
+done
+export HOME=$T/two; mkdir $HOME; for h in claude agy; do inst $h --github --yes >/dev/null; done
+inst claude --no-github --yes >/dev/null; ok "removal leaves agy" '[ -e $HOME/.gemini/statusline-github-usage.sh ] && [ ! -e $HOME/.claude/statusline-github-usage.sh ]'
+P="$T/with space/cfg"; inst claude --config-dir "$P" --github --yes >/dev/null; ok "space dir" '[ -e "$P/statusline-github-usage.sh" ] && inst claude --config-dir "$P" | grep -q "already up"'
+inst claude --config-dir "$P" --no-github --yes >/dev/null; ok "space dir removal" '[ ! -e "$P/statusline-github-usage.sh" ]'
+CLAUDE_CONFIG_DIR=$T/env inst claude --github --yes >/dev/null; ok "CLAUDE_CONFIG_DIR" '[ -e $T/env/statusline-github-usage.sh ]'
+for a in "codex --github" "codex --no-github" "shared" "claude --github --no-github" "nope"; do o=$(inst $a 2>&1 >/dev/null); rc=$?; ok "rc2 + message: $a" '[ $rc -eq 2 ] && [ -n "$o" ]'; done
+inst codex --yes >/dev/null; ok "codex still installs" 'grep -q status_line $HOME/.codex/config.toml'
+export HOME=$T/foreign; mkdir -p $HOME/.claude; echo '{"statusLine":{"command":"other"}}' > $HOME/.claude/settings.json; inst claude --github >/dev/null 2>&1; rc=$?; ok "foreign rc3" '[ $rc -eq 3 ]'
+export HOME=$T/ns
+on noscope; o=$(inst claude --github 2>&1); rc=$?; off noscope; ok "scope warning rc0" '[ $rc -eq 0 ] && echo "$o" | grep -q "gh auth refresh -h github.com -s user" && echo "$o" | grep -q "change your GitHub profile"'
+on fail; o=$(inst claude --github 2>&1); off fail; ok "gh failure shown" 'echo "$o" | grep -q "HTTP 500"'
+echo mystery > $FAKE/plan; o=$(inst claude --github 2>&1); ok "unknown plan warned" 'echo "$o" | grep -q "unknown GitHub plan"'
+if [ -e /usr/bin/gh ] || [ -e /bin/gh ]; then echo "skipped: no gh warning (gh is in /usr/bin)"
+else o=$(PATH=/usr/bin:/bin inst claude --github 2>&1); ok "no gh warning" 'echo "$o" | grep -q "gh is not installed"'; fi
+finish installer
+fi
+
+for h in claude agy; do inst $h --github --yes >/dev/null; done
+P="$T/with space/cfg"; inst claude --config-dir "$P" --github --yes >/dev/null
+# a refresh is over once the attempt has the current fake time and the lock is gone
+wait_idle() { for i in $(seq 200); do [ "$(cat $C/statusline/github.attempt 2>/dev/null)" = "$(cat $FAKE/now)" ] && [ ! -d $C/statusline/github.lock ] && return; sleep .05; done; echo "TIMEOUT refresh"; fail=$((fail+1)); }
+fresh() { C=$(mktemp -d "$T/cache.XXXXXX") || exit 1; export XDG_CACHE_HOME=$C; off log; }
+r() { printf %s "$IN" | $s "$1" 2>$T/err | sed $'s/\033\\[[0-9;]*m//g' | sed -n 3p; }
+q() { grep -c billing/usage $FAKE/log; }
+run() { fresh; r "$f" >/dev/null; wait_idle; o=$(r "$f"); }
+later() { echo $(( $(cat $FAKE/now) + 1801 )) > $FAKE/now; }
+again() { later; r "$f" >/dev/null; wait_idle; o=$(r "$f"); }
+who="$s ${3-}"
+chk() { if [ "${o#* }" = "$2" ] && [ ! -s $T/err ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $who $1: [$o] $(cat $T/err)"; fi; }
+
+if [ "$1" = both ]; then
+  A=$HOME/.claude/statusline-command.sh; B=$HOME/.gemini/statusline-command.sh
+  fresh; on slow
+  for i in 1 2 3 4 5; do for d in $A $B; do printf %s "$IN" | $s $d >/dev/null & done; done; wait
+  wait_idle; off slow; ok "one refresh for 10 renders ($(q))" '[ $(q) -eq 1 ]'
+  a=$(r $A); b=$(r $B); ok "same data" '[ -n "$a" ] && [ "$a" = "$b" ]'
+  for i in 1 2 3 4 5 6; do $s $HOME/.gemini/statusline-github-usage.sh & done; wait; ok "late arrivals skip" '[ $(q) -eq 1 ]'
+  fresh; on slow; r $A >/dev/null
+  ok "render does not wait" '[ ! -e $C/statusline/github ]'; wait_idle; off slow
+  inst agy --no-github --yes >/dev/null; ok "after removal: two lines" '[ "$(printf %s "$IN" | $s $B | wc -l | tr -d " ")" = 1 ]'
+  finish both $s
+fi
+
+case $3 in claude) f=$HOME/.claude ;; agy) f=$HOME/.gemini ;; space) f=$P ;; esac; f=$f/statusline-command.sh
+usage "$(item 2026-11-02 actions Minutes alpha 6 0)" "$(item 2026-11-16 Actions minutes octo/beta 0.6 0)" "$(item 2026-11-03 actions Minutes publicrepo 9 0)" "$(item 2026-11-03 copilot Requests '' 3 1.25)"
+run; chk lasts "Actions 37% (1100/3000 min) | today 100 min | lasts until reset (resets in 15d 0h) | billed \$1.25"
+usage "$(item 2026-11-02 actions Minutes alpha 12 0)"; run; chk "runs out" "Actions 67% (2000/3000 min) | today 0 min | runs out in ~7d 12h (resets in 15d 0h) | billed \$0"
+echo free > $FAKE/plan; run; chk "free plan, used up" "Actions 100% (2000/2000 min) | today 0 min | quota used up (resets in 15d 0h) | billed \$0"
+echo mystery > $FAKE/plan; again; chk "unknown plan hides old figure" ""
+at 2026-11-16T00:00:00; export GH_ACTIONS_INCLUDED_USD=24; run; chk override "Actions 50% (2000/4000 min) | today 0 min | lasts until reset (resets in 15d 0h) | billed \$0"
+export GH_ACTIONS_INCLUDED_USD=junk; run; chk "bad override" ""; unset GH_ACTIONS_INCLUDED_USD; echo pro > $FAKE/plan
+usage "$(item 2026-11-02 actions Minutes alpha 20 2)"; run; chk over "Actions 111% (3333/3000 min) | today 0 min | quota used up (resets in 15d 0h) | billed \$2"
+echo '{"workflow_runs":[{"path":"dynamic/dependabot/x","created_at":"2026-11-16T01:00:00Z","run_started_at":"2026-11-16T01:00:00Z","updated_at":"2026-11-16T01:49:30Z"},{"path":"dynamic/pages/x","created_at":"2026-11-16T01:00:00Z","run_started_at":"2026-11-16T01:00:00Z","updated_at":"2026-11-16T05:00:00Z"}]}' > $FAKE/runs
+usage "$(item 2026-11-16 actions Minutes alpha 6.3 0)"; run; V="Actions 33% (1000/3000 min) | today 1000 min | lasts until reset"; chk dependabot "$V (resets in 15d 0h) | billed \$0"
+on depfail; off log; again; chk "dependabot failure keeps old" "$V (resets in 14d 23h) | billed \$0"
+r "$f" >/dev/null; sleep .3; ok "$who no retry before interval" '[ $(q) -eq 1 ]'; off depfail
+on fail; again; chk "gh failure keeps old" "$V (resets in 14d 22h) | billed \$0"; off fail
+echo '{"workflow_runs":[{"path":null,"created_at":"2026-11-16T01:00:00Z","run_started_at":null,"updated_at":null},{"path":"dynamic/dependabot/x","created_at":"2026-11-16T01:00:00Z","run_started_at":null,"updated_at":"2026-11-16T01:49:30Z"}]}' > $FAKE/runs; NOW=$(cat $FAKE/now); at 2026-11-16T00:00:00
+usage "$(item 2026-11-02 actions Minutes alpha 6 0)" '{"date":null,"product":null,"unitType":null,"repositoryName":null,"grossAmount":null,"netAmount":null}' '{"date":null,"product":"actions","unitType":"Minutes","repositoryName":"alpha","grossAmount":null,"netAmount":null}'; run; chk "null fields" "Actions 33% (1000/3000 min) | today 0 min | lasts until reset (resets in 15d 0h) | billed \$0"; echo $NOW > $FAKE/now
+echo '{"workflow_runs":[]}' > $FAKE/runs; echo '[]' > $FAKE/repos; run; chk "no private repos" "Actions 0% (0/3000 min) | today 0 min | lasts until reset (resets in 14d 22h) | billed \$0"; echo "$REPOS" > $FAKE/repos
+at 2026-12-31T12:00:00; usage "$(item 2026-12-02 actions Minutes alpha 6 0)"; run; chk december "Actions 33% (1000/3000 min) | today 0 min | lasts until reset (resets in 12h 0m) | billed \$0"
+on fail; at 2027-01-01T00:00:05; o=$(r "$f"); chk "january hides december" ""; wait_idle; o=$(r "$f"); chk "january, gh failing" ""; off fail
+usage; again; ok "$who january query" 'grep -q "year=2027&month=1$" $FAKE/log'; chk january "Actions 0% (0/3000 min) | today 0 min | lasts until reset (resets in 30d 23h) | billed \$0"
+fresh; on fail; o=$(r "$f"); chk "no cache" ""; wait_idle
+now=$(cat $FAKE/now); R=$((now+86400))
+while IFS= read -r l; do printf '%s\n' "$l" > $C/statusline/github; o=$(r "$f"); chk "corrupt <$l>" ""; done <<X
+
+garbage
+v2 10 $R 10 3000 1 0 0
+10 $R 10 3000 1 0 0
+v1 10 $R 10 3000 1 0
+v1 10 $R 10 3000 1 0 0 9
+v1 10 $R 010 3000 08 0 0
+v1 10 99999999999999999999 10 3000 1 0 0
+v1 a[\$(touch $T/evaluated)] $R 10 3000 1 0 0
+v1 10 $R 10 3000 1 0 \$(id)
+v1 10 $now 10 3000 1 0 0
+X
+head -c 200 /dev/urandom > $C/statusline/github; o=$(r "$f"); chk binary ""
+printf 'v1 10 %s 10 3000 1 0 0\n' $R > $C/statusline/github; V="Actions 10% (10/3000 min) | today 1 min | lasts until reset (resets in 1d 0h) | billed \$0"; o=$(r "$f"); chk "valid control" "$V"
+echo garbage08 > $C/statusline/github.attempt; o=$(r "$f"); chk "bad attempt" "$V"; wait_idle
+ok "$who value never evaluated" '[ ! -e $T/evaluated ]'; echo x > $C/statusline/github; printf %s "$IN" | $s "$f" >/dev/null 2>&1; rc=$?; ok "$who exit 0 when hidden" '[ $rc -eq 0 ]'
+finish line $s $3
