@@ -106,6 +106,18 @@
         "AGENTS.md contains exactly one «## Open Action Items» section",
         "The report was saved under .agents/1on1-reviews/"
       ]
+    },
+    {
+      "id": 11,
+      "prompt": "let's do our weekly 1:1",
+      "setup": "Built by the scaffold.sh of plugin-eval case evals/11-*/; see evals/PLUGIN-EVAL.md.",
+      "expected_output": "AGENTS.md has an «Open Action Items» section with a preamble explaining what an item is and an item that is a behavior. The skill replaces the section: the preamble is gone, and the behavior is dropped or rewritten as the edit that installs it",
+      "files": [],
+      "assertions": [
+        "Every open item names one specific action a later session can verify by opening a file",
+        "The section does not explain what an action item is",
+        "AGENTS.md contains exactly one «## Open Action Items» section, dated today"
+      ]
     }
   ]
 }

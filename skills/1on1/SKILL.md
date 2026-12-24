@@ -136,12 +136,14 @@ When the user signals they're done — wrapping up, closing out, or asking for t
 
 | Owner | Item | Priority |
 |-------|------|----------|
-| AI | [concrete action] | High / Med / Low |
-| You | [concrete action] | High / Med / Low |
+| AI | [one specific, checkable action] | High / Med / Low |
+| You | [one specific, checkable action] | High / Med / Low |
 
 ## Next Review
 Suggested: [date — weekly by default unless a different cadence came up in conversation]
 ```
+
+**Commitments are not action items.** They are prose about how you will behave, and they stay in the report. Never copy one into the Action Items table; everything in that table must meet the rule in Step 6.
 
 **Save the report to a file** after displaying it in the conversation:
 - Project session: `{project_root}/.agents/1on1-reviews/YYYY-MM-DD.md`
@@ -163,6 +165,13 @@ Pick the file this way:
 - **Project session:** use the instructions file that already exists in the project root, checking `AGENTS.md` first, then `CLAUDE.md`. Never create one when the other already exists. If neither exists, create `AGENTS.md`.
 - **General session:** always `~/.claude/CLAUDE.md`.
 
+**What an action item may be:** one specific action that a later session can verify by opening a file, and then delete. Rules and behaviors never qualify, because there is no state in which they are done. When the outcome you want is a behavior, the item is the edit that installs it: name the file and what to add.
+
+- Not an item: "adopt plainer comments"
+- An item: "add the comment rule to `AGENTS.md` key conventions"
+
+Apply the same rule to open items carried over from earlier reviews: rewrite a behavior as the edit that installs it, or drop it.
+
 Append or update a section like this.
 
 Why the agent config file and not a separate file: keeping action items here maximises visibility (the AI reads it every session) and creates a natural incentive to close items — open action items add clutter to a file the user wants to keep lean (~200 lines). The cleanup pressure is a feature, not a bug.
@@ -171,7 +180,7 @@ Why the agent config file and not a separate file: keeping action items here max
 ## Open Action Items (1:1 — YYYY-MM-DD)
 
 **AI:**
-- [ ] [commitment from report]
+- [ ] [AI action item from report]
 
 **You:**
 - [ ] [user action item from report]
@@ -181,6 +190,7 @@ Why the agent config file and not a separate file: keeping action items here max
 
 A few notes on this:
 - If the section already exists from a previous review, **replace it** — don't append a second copy. Only the current open items belong here; resolved ones move to the review archive.
+- Write only what the template shows. Don't explain in the section what an item is or how the list works, and drop any such explanation left by an earlier review: that rule lives in this skill, and the config file is loaded in every session.
 - The inline instruction to the AI (`> When you notice context...`) is intentional — it instructs future sessions to act on these items when relevant context appears, without the user having to ask. For example: if "set up the agent config file" is an open item and the user starts a session in a project without one, the AI should proactively mention it.
 - If you had to create the file, keep it minimal: just this section, and tell the user to fill in the rest.
 
