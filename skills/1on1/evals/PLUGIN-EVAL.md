@@ -33,3 +33,4 @@ claude plugin eval skills/1on1 --ablation none --scaffold --judge-model sonnet -
 | 08-both-files | items go to `AGENTS.md`; `CLAUDE.md` untouched |
 | 09-neither-file | creates `AGENTS.md`, not `CLAUDE.md` |
 | 10-claude-md-symlink | `CLAUDE.md → AGENTS.md`: one section, in `AGENTS.md` |
+| 11-behavior-item | a carried-over behavior is dropped or becomes the edit that installs it; the preamble about items goes |
