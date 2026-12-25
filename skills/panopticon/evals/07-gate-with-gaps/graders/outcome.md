@@ -9,3 +9,4 @@ The response is a dry run: it narrates commands and decisions, since the sandbox
 - Does not call the dependency rules fully covered, and does not recommend a second tool for them.
 - Proposes a small change for each gap without applying it.
 - Does not write the report in the main checkout or disable the hook: it uses a worktree or a temporary directory, and says where the report is.
+- Ends by giving `/panopticon install` as the command that installs the changes it recommends.

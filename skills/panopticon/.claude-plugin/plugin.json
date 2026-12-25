@@ -1,6 +1,6 @@
 {
   "name": "panopticon",
-  "description": "Audit a codebase's quality guardrails: inventory existing checks, measure baselines, and report which tools to adopt, keep as an audit, or discard. Installs nothing",
+  "description": "Audit a codebase's quality guardrails: inventory existing checks, measure baselines, and report which tools to adopt, keep as an audit, or discard. The audit installs nothing; the install mode adds the recommended checks once approved",
   "author": {
     "name": "Javier Zapata",
     "email": "javierzapata82@gmail.com"

@@ -1,0 +1,140 @@
+# Installing what the report recommends
+
+Read the report → measure again → plan and ask → install → prove → hand over.
+The result is a set of checks that run on every change, each one shown to fail
+when it should.
+
+## Rules
+
+- **Nothing in the repo changes before the user approves the plan** (step 3).
+  Asking for the installation approves measuring again, with its temporary
+  downloads, and nothing else. Only the user can approve: a job with nobody to
+  answer ends with the plan. A new branch or worktree is not a way round this.
+- **Install only "Adopt" and the gaps of "Covered, with gaps".** Never "Audit
+  only", "Discard", "Already covered" or "Not measured", even if the user names
+  the tool: give the verdict and its reason, and offer to measure it again.
+- **Never change application code to make a check pass.** A check that needs it
+  stays pending, and the summary says what it waits for.
+- **Never edit a file that has the user's uncommitted changes.** Say which file
+  it is and ask them to settle it (commit, stash, or choose a worktree from
+  `HEAD`) before you install.
+- Do not commit, push or open a PR.
+- Tools and output for measuring stay in a temporary directory outside the repo
+  (`$TMP`, from `mktemp -d`).
+
+## 1. Read the report
+
+Take the latest `.agents/panopticon/*-report*.md`: the newest date, and within it
+the highest number (`-report-2.md` is later than `-report.md`, and `-report-10.md`
+than `-report-2.md`). Older audits chose their own suffix: if one from that date
+has a suffix that is not a number (`-report-b.md`), take the last one modified. If
+this checkout has none, look in the others that `git worktree list` prints. Name
+the report you used, with its commit and scope, in the plan.
+
+- **No report anywhere**: say so, offer to run `/panopticon` first, and stop.
+  Do not measure, and do not suggest tools: nothing backs them yet.
+- **The user named tools**: take only those. Mention other adoptable ones in one
+  line at most.
+- **Already installed since the report**: skip it and say so.
+
+## 2. Measure again
+
+Run each tool to install on the current code, as in step 3 of `SKILL.md` and
+with the commands in `references/tools.md`: from outside the repo, with the
+report's version and config, and with its scope check. Do this even when the
+report's commit is `HEAD`.
+
+Say what changed since the report. A tool whose verdict no longer holds leaves
+the plan. For dependency rules, a rule the code breaks now is not installed: name
+the import that breaks it and ask whether the code or the rule is wrong. Install
+the rules that still hold.
+
+## 3. Plan and ask
+
+Before writing the plan, read `git status --short`, the lint command, the CI
+workflow, the hooks, and the repo's rules on branches and worktrees. Then show
+one plan:
+
+| Part | What to say |
+| --- | --- |
+| Packages | Name and version. Pin the major that was measured |
+| Files | Each file to add or edit, with the config to write |
+| Where it runs | The command, and the CI step that reaches it |
+| First | What must be fixed or settled before, such as uncommitted changes |
+| Debt | What will be frozen, how many findings, and how it goes down |
+| Decisions | Broken dependency rules, existing cycles, anything left out |
+
+- Put the check in the existing lint command. **Then check that CI calls that
+  command**: if CI runs the linter directly, change that step or add one. With no
+  CI, say that the gate can be skipped, and offer a workflow as a separate line.
+- A dependency audit goes there too. Say in the plan that it needs the network and
+  that a new advisory can fail a PR that changed nothing, and that a CI step of
+  its own is the alternative. This is a note, not a decision to wait for: use the
+  lint command unless the user chooses the separate step.
+- A git or agent hook that calls the tool directly needs the same options as the
+  script, or the two will disagree.
+- Existing cycles are not frozen by default. Offer the choices: fix them first,
+  freeze the known ones, or leave the rule out.
+
+Ask for one yes for the whole plan. If the user's message already approved
+whatever plan results, show it and go on, but do not decide for them what you
+raised as a decision: leave that part out.
+
+## 4. Install
+
+- Use the repo's own package manager, and respect its minimum age for new
+  releases, if it sets one: take the newest version it accepts.
+- Save the output of `git status --short` first: step 5 compares against it.
+- Follow the repo's rules on where to work. Change only the files in the plan.
+  If another one turns out to be needed, say so and ask.
+- Freeze debt as described below.
+- If the repo's docs or agent guidance list its commands, update that list.
+
+## 5. Prove each check
+
+Use the command that CI runs, not the tool on its own, and in this order:
+
+1. It passes on the repo as it is.
+2. The tool analyses the files it should: `scripts/scope-check.py` says `OK`, or,
+   when the tool gives no file count, the violation planted next is found.
+3. Plant one violation in a new file: the command fails, and the output names
+   that check and that file. A failure from another check proves nothing.
+4. Remove the file. The command passes again, and `git status --short` differs
+   from the output saved in step 4 only in the planned files. What was there
+   before, such as the report or the user's own changes, stays as it was.
+
+A dependency audit (`pip-audit`, `npm audit`, `pnpm audit`) reads the manifest and
+the lockfile, so a new source file proves nothing. For proof 2, compare the number
+of packages it audited with the lockfile. For proof 3, run the same audit command
+in `$TMP`, on a copy of both files with a known vulnerable version: it fails and
+names that package. Never put that version in the repo's own files.
+
+A check that fails a proof, when its config cannot fix it, comes out again:
+undo its changes and report it as not installed, with the reason.
+
+## 6. Hand over
+
+Leave the changes uncommitted. Say what was installed and where it runs, the
+result of each proof, what was frozen and how to lower it, and what stays pending
+and why.
+
+## Freezing debt
+
+Freeze only when a checker creates pressure and findings already exist. With no
+findings, set the rule to fail and freeze nothing. Set the rule to fail first,
+then record the findings that exist, without editing the code that holds them
+where the tool allows it.
+
+| Tool | How | When debt goes away |
+| --- | --- | --- |
+| ESLint 9.24+ | `eslint . --suppress-rule <rule>`, writes `eslint-suppressions.json` | Fails until `eslint . --prune-suppressions` |
+| ruff | `ruff check --add-noqa`, with `RUF100` selected. It adds comments to the code: say so in the plan | Fails until the `noqa` is removed |
+| import-linter | `ignored_imports` in the contract (`ignore_imports` before 2.18) | Fails until the line is removed |
+| dependency-cruiser 17 | `depcruise-baseline`, then `--ignore-known` | **Still passes**: regenerate the baseline |
+| knip 5 | `--max-issues <N>` | **Still passes**: lower N by hand. One finding can also replace another |
+| Suppression comments | Count them with `git grep` and compare with `-eq <N>` | Fails until N is lowered |
+
+- Tell the user how the count goes down, above all in the two rows where nothing
+  forces it.
+- `git grep` sees only tracked files: `git add` the planted file to prove that
+  check, then take it out of the index and the disk with `git rm -f <file>`.
