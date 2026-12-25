@@ -1,0 +1,156 @@
+# Running each tool from outside the repo
+
+`$TMP` is the temporary directory and `$SKILL` this skill's directory. Run from
+the package's root. Versions are the majors these notes were checked with: keep
+the major, and if the repo already pins the tool, use the repo's.
+
+## Python
+
+`uvx` (or `pipx run`) isolates each tool. No project install is needed except
+for coverage.
+
+### import-linter
+
+    PYTHONPATH=. uvx --from import-linter lint-imports --no-cache "$TMP/importlinter.ini"
+
+- Scope: "Analyzed N files".
+- Contracts: `layers` for a layered package, `independence` for siblings that
+  must not import each other. Read the order off the graph
+  (`git grep -hE '^\s*(from|import) <pkg>'`, grouped by package) before writing it.
+
+### vulture
+
+    uvx vulture <package> <every other tree that calls it>
+
+- No file count: plant an unused function in a copy to prove it can fail.
+- Scan callers together (migrations, scripts): otherwise what they call looks dead.
+- FastAPI, Pydantic, SQLModel, Django and similar reference code by decorator or
+  field name, so most findings are false, at 100% confidence too. On CarroQueSí
+  it was 106 findings and none real. Expect to discard it on those stacks, but
+  sample before saying so.
+
+### deptry
+
+    uvx deptry .
+
+- Scope: "Scanning N files" (it includes tests).
+- **Without the project's environment it cannot map packages to modules** and
+  invents findings: `google-cloud-storage` unused, `google` missing. When the
+  project has a virtualenv, run it there: `uv run --frozen --with deptry deptry .`,
+  with `UV_PROJECT_ENVIRONMENT` pointing into `$TMP`.
+- DEP002 on drivers, servers and plugins loaded by name (`psycopg2-binary`,
+  `uvicorn`) is false. DEP003 (a transitive dependency imported directly) is
+  usually real.
+
+### pip-audit
+
+    uv export --frozen --no-emit-project --format requirements-txt > "$TMP/req.txt"
+    uvx pip-audit -r "$TMP/req.txt" --disable-pip
+
+- It sends package names and versions to a public service: say so when asking.
+
+### Complexity against coverage
+
+    COVERAGE_FILE="$TMP/.coverage" UV_PROJECT_ENVIRONMENT="$TMP/venv" \
+      uv run --frozen --with pytest-cov pytest -q -p no:cacheprovider \
+      --cov=<package> --cov-report=json:"$TMP/cov.json"
+    uvx radon cc -j <package> > "$TMP/radon.json"
+    "$SKILL/scripts/crap.py" python "$TMP/radon.json" "$TMP/cov.json"
+
+- The suite must pass first. `no_data` files were never seen by coverage.
+
+### mutmut
+
+Runs in a disposable clone (it writes `mutants/`), limited to the chosen
+modules. Tests that read files outside the package fail there: exclude them, and
+list in `also_copy` what the app loads at start-up. Read survivors by function.
+
+## JS / TS
+
+**Do not run tools that need `typescript` through `npx`.** `npx` leaves
+out a package the project already satisfies, even when it is named with
+`-p`, so the tool cannot find it: dependency-cruiser then passes over 0 modules.
+Install both, side by side, in the temporary directory:
+
+    mkdir "$TMP/js" && (cd "$TMP/js" && echo '{"private":true}' > package.json &&
+      npm i --ignore-scripts --no-audit --no-fund <tool>@<major> typescript@<the project's version>)
+
+The project's own `node_modules` must exist, or imports do not resolve. If it is
+missing, install it in a disposable clone, not in the user's checkout.
+
+### dependency-cruiser
+
+    "$TMP/js/node_modules/.bin/depcruise" src --config "$TMP/depcruise.cjs" -T json > "$TMP/dc.json"
+    jq '[.modules[] | select(.source | test("^src/.*\\.(ts|tsx)$"))] | length' "$TMP/dc.json"
+    jq '.summary.violations[] | {rule: .rule.name, from, to}' "$TMP/dc.json"
+
+- Scope: count the modules with that `jq`, not the "N modules" total, which
+  includes `node_modules` and can hide a partial run.
+- **`-T json` exits 0 even with errors.** Read the violations, not the status.
+- Config: `tsConfig.fileName` (the tsconfig that has the sources, not a
+  solution-style root), `tsPreCompilationDeps: true`, `doNotFollow` for
+  `node_modules`, tests excluded. Start with `no-circular`, then add the
+  boundaries the graph already keeps.
+- Type-only cycles are harmless at runtime; say which kind each one is.
+- Version 18 refuses to start on some Node releases; 17 accepts them.
+
+### knip
+
+    npx --yes knip@5 --no-progress --config "$TMP/knip.json"
+
+- No file count. It fails loudly rather than silently: a source file or a
+  framework package reported as unused means a missing entry point.
+- Usual causes: service workers and config files loaded by a plugin (add to
+  `entry`), packages imported only from CSS (`ignoreDependencies`), generated
+  files (`ignore`). Around ten lines are normal; if it keeps growing, that is a
+  reason not to adopt it.
+
+### type-coverage
+
+    "$TMP/js/node_modules/.bin/type-coverage" -p <tsconfig> --detail
+
+- Scope: it counts identifiers, not files. A total far too small for the code
+  size means the wrong tsconfig.
+- Group `--detail` by file and look for one root cause, such as an untyped
+  `import.meta.env`. Do not mix runs with and without `--strict`.
+
+### Complexity against coverage
+
+    npx --no-install vitest run --coverage --coverage.reporter=json --coverage.reportsDirectory="$TMP/cov"
+    npx --no-install eslint src --rule '{"complexity":["warn",0]}' --format json -o "$TMP/eslint.json"
+    "$SKILL/scripts/crap.py" js "$TMP/eslint.json" "$TMP/cov/coverage-final.json"
+
+- Needs the repo's own coverage provider. If it has none, report as not measured.
+- ESLint counts all the branches in a component's JSX as one function, so large
+  React components rank high even when tested. Read handlers and `lib/` first.
+- Code only end-to-end tests run shows as uncovered: check before calling it a gap.
+
+### Stryker
+
+Runs in a disposable clone, with `mutate` limited to the chosen modules and
+`*.test.*` excluded, and `coverageAnalysis: "perTest"`. Under pnpm, name the
+runner in `plugins` or it finds none. Read survivors by module.
+
+### Audit
+
+`npm audit --json`, `pnpm audit --json`: the lockfile's own manager. Separate
+production from development dependencies. It sends package names to the registry.
+
+## Any language
+
+### jscpd
+
+    npx --yes jscpd@4 --min-tokens 50 --reporters json --output "$TMP/jscpd" --silent --ignore '**/*.test.*,**/test_*' <paths>
+    jq '.statistics.total' "$TMP/jscpd/jscpd-report.json"
+
+- Scope: `.statistics.total.sources`, with every extension it scanned (CSS too).
+- Leave tests out: repetition there is usually deliberate. Ignore the per-format
+  percentages, which count `.tsx` files under two formats.
+
+### Type suppressions
+
+    git grep -nE 'as any|as unknown as|@ts-ignore|@ts-expect-error|eslint-disable' -- '*.ts' '*.tsx'
+    git grep -nE '# (type: ignore|ty: ignore|pyright: ignore|noqa)' -- '*.py'
+
+- Zero with no type checker running says nothing.
+- Suppressions that name their rule, one by one, are discipline, not debt.

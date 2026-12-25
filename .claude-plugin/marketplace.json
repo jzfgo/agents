@@ -42,6 +42,12 @@
       "description": "Install or update a two-line statusline (repo, worktree, branch, model, usage, context) for Claude Code, Antigravity CLI or Codex CLI, with an optional GitHub Actions quota line",
       "source": "./skills/statusline",
       "category": "productivity"
+    },
+    {
+      "name": "panopticon",
+      "description": "Audit a codebase's quality guardrails and report, tool by tool, what to adopt, keep as an audit, or discard. Installs nothing",
+      "source": "./skills/panopticon",
+      "category": "development"
     }
   ]
 }

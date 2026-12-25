@@ -1,0 +1,11 @@
+{
+  "name": "panopticon",
+  "description": "Audit a codebase's quality guardrails: inventory existing checks, measure baselines, and report which tools to adopt, keep as an audit, or discard. Installs nothing",
+  "author": {
+    "name": "Javier Zapata",
+    "email": "javierzapata82@gmail.com"
+  },
+  "homepage": "https://github.com/jzfgo/agents/tree/main/skills/panopticon",
+  "license": "MIT",
+  "keywords": ["quality", "guardrails", "static-analysis", "mutation-testing", "dead-code", "audit"]
+}

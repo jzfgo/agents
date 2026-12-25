@@ -1,0 +1,18 @@
+[
+  {"query": "run panopticon on this repo", "should_trigger": true},
+  {"query": "audit which quality checks this codebase has and which ones it's missing", "should_trigger": true},
+  {"query": "is mutation testing worth it for this project, or knip, or vulture? measure it", "should_trigger": true},
+  {"query": "audita los guardarraíles de calidad de este proyecto", "should_trigger": true},
+  {"query": "I inherited this codebase, give me a baseline of dead code, duplication and untested complexity", "should_trigger": true},
+  {"query": "¿qué checks deterministas nos convendría añadir para el código que escriben los agentes?", "should_trigger": true},
+  {"query": "add knip to our lint script", "should_trigger": false},
+  {"query": "configura lefthook en este repo", "should_trigger": false},
+  {"query": "fix the eslint errors in src/", "should_trigger": false},
+  {"query": "why is the lint job red on main?", "should_trigger": false},
+  {"query": "review this PR for bugs", "should_trigger": false},
+  {"query": "write tests for the receipt parser", "should_trigger": false},
+  {"query": "do a security review of this branch", "should_trigger": false},
+  {"query": "are the docs up to date with the code?", "should_trigger": false},
+  {"query": "remove the unused functions in utils.ts", "should_trigger": false},
+  {"query": "what is a CRAP score?", "should_trigger": false}
+]

@@ -1,0 +1,175 @@
+---
+name: panopticon
+description: >-
+  Audit an existing codebase's quality guardrails and decide, tool by tool,
+  which deterministic checks are worth having: inventory the checks it already
+  runs, measure baselines (dead code, duplication, dependency rules, type
+  suppressions, complexity against coverage, mutation testing, dependency
+  audit), confirm each tool really analysed the code, and report adopt / audit
+  only / discard with evidence. Installs nothing. Use when the user says
+  "panopticon", "audit our quality checks", "which linters or guardrails should
+  this repo have", "is knip / vulture / mutation testing worth it here", or
+  wants a baseline of a repo's technical debt. Not for installing or
+  configuring a check, not for fixing lint errors or failing CI, not for
+  reviewing a diff or PR, not for writing tests, and not for a security review.
+argument-hint: "[path]"
+---
+
+# Panopticon
+
+Inventory → measure → triage → report. The output is a report the user decides
+from. A tool earns its place by what it finds in this codebase, never by being
+on a list.
+
+## Rules for the whole run
+
+- **Install nothing in the repo.** No edits to manifests, lockfiles, configs,
+  hooks or CI, and no fixes to what the tools find. The one file you write is
+  the report. If the user asks for the installation too, deliver the report
+  first and treat the installation as separate work.
+- **Keep tools and output outside the repo**: a temporary directory (`$TMP`
+  below, from `mktemp -d`) holds tools, configs, coverage data and reports.
+  Compare `git status --short` before and after; clean up only what you made.
+- **A green result counts only after its scope check** (step 3).
+- **Report lists, not percentages.** A headline score mixes deliberate code
+  with real gaps.
+
+An argument narrows the audit to that path. Without one, audit the whole repo;
+in a monorepo, treat each package with its own manifest as a separate stack.
+
+## 1. Inventory
+
+Read, do not run. Per stack, find:
+
+- Languages, frameworks, package manager, test runner, and rough size from
+  `git ls-files`.
+- Every check that already runs, and where: manifest scripts, task runners
+  (`justfile`, `Makefile`), hooks (`lefthook.yml`, `.pre-commit-config.yaml`,
+  `.husky/`, agent hooks such as `.claude/settings.json`), CI workflows.
+- What those checks really enforce. Open the lint config: a rule set often
+  covers a whole row of the catalogue (typescript-eslint's recommended set
+  already bans `as any` and `@ts-ignore`). Note what is configured but called
+  from nowhere: a gate nobody runs is not a gate.
+- Decisions already taken: ADRs, spike notes, agent guidance files, an earlier
+  report in `.agents/panopticon/`. A tool the team already rejected stays
+  rejected unless the stated reason no longer holds.
+
+Then map the inventory on the catalogue:
+
+| Question | Python | JS / TS |
+| --- | --- | --- |
+| Does code nobody uses pile up? | vulture | knip |
+| Is code copied around? | jscpd | jscpd |
+| Does the module graph keep its shape? | import-linter | dependency-cruiser |
+| Is type checking being bypassed? | grep counts | grep counts, type-coverage |
+| Are declared dependencies right and safe? | deptry, pip-audit | knip, `npm audit` / `pnpm audit` |
+| Where is complex code that tests miss? | radon + coverage | ESLint `complexity` + coverage |
+| Would tests notice a wrong line? | mutmut | Stryker |
+
+A question an existing gate answers is **already covered**: do not measure it
+again and do not recommend a second tool for it. For another language, look for
+its usual tool per question, and say in the report that the choice is not backed
+by `references/tools.md`.
+
+## 2. Agree on what to run
+
+Show the inventory in a few lines and the measurements you propose, in two
+groups, then ask once:
+
+- **Cheap** (seconds, static): list the packages that would be downloaded to
+  the temporary directory and run.
+- **Expensive** (runs the test suite, once or many times): coverage for
+  complexity, and mutation testing. Say what each costs, from the suite's real
+  duration when known.
+
+Before proposing anything that runs the tests, check what they touch. If they
+could reach a real database or service, say so and leave them out unless the
+user confirms it is safe. Scope mutation testing to one to three modules of pure
+logic that matter, never the whole repo.
+
+If the user's request already approved the measurements, go on without asking.
+In a non-interactive run, do the cheap group only and list the rest as not
+measured.
+
+## 3. Measure
+
+Read `references/tools.md` before the first tool: it has the command that works
+from outside the repo, where each tool states what it analysed, and its known
+false results.
+
+For each tool:
+
+1. Run it at its default settings plus the minimum config the stack needs. Keep
+   the exact command: the report quotes it.
+2. **Check the scope.** Take the number of files it says it analysed and run
+   `scripts/scope-check.py` with the same paths and exclusions. Only `OK` makes
+   the result readable. On `EMPTY`, `LOW` or `HIGH`, fix the invocation and
+   repeat. If it cannot be fixed, the tool is **not measured**, and its result,
+   green or red, stays out of the report.
+3. When a tool gives no file count, prove it can fail: point it at a throwaway
+   copy with one violation planted, and expect a finding.
+4. **Read a sample of the findings** in the code: all of them up to 15,
+   otherwise 15 spread across the categories. Sort them into real, false
+   (say what fooled the tool) and deliberate. If a few lines of config remove a
+   whole false category, add them and measure again.
+
+For dependency rules, read the real import graph first and write down the rules
+the code already keeps. Never invent a boundary: a rule the code breaks today is
+an architecture decision to raise with the user, not a finding.
+
+## 4. Triage
+
+Take the first row that applies:
+
+| Condition | Verdict |
+| --- | --- |
+| An existing gate already answers the question | **Already covered** |
+| The scope check never passed, or the tool did not run | **Not measured** (say what it would take) |
+| Most sampled findings are false because of the stack, and config cannot fix it | **Discard** |
+| It counts something nothing creates pressure on (type suppressions with no type checker) | **Discard for now**, naming what would change that |
+| Runs in seconds, answers yes or no, and its findings are real | **Adopt** in the existing lint step |
+| Slow, or its answer needs judgement (mutation, complexity against coverage, duplication) | **Audit only**, with a suggested occasion to repeat it |
+
+- Cost and the kind of answer decide where a check goes, not how valuable it is.
+  Mutation testing can be the most useful row and still not belong in CI.
+- A clean result does not lower the verdict of a preventive check: dependency
+  rules that hold today are free to adopt.
+- For **Adopt**, list what must be fixed or allowed first for it to pass. When
+  one root cause explains most findings, name it: fixing it comes before pinning
+  any number.
+- Propose a ratchet (a count that may only go down) only where a checker creates
+  pressure and the count is not zero. Never propose a threshold for a diagnostic.
+
+## 5. Report
+
+Write `.agents/panopticon/<YYYY-MM-DD>-report.md`, in the language the user is
+speaking, and leave it uncommitted. If one from today exists, add a suffix. Use
+this structure:
+
+```markdown
+# Panopticon: <repo>
+
+Commit <sha> · <date> · scope: <repo or path>
+
+## Verdicts
+| Tool | Question | Verdict | Why (one line) |
+
+## Already covered
+| Question | Gate | Where it runs |
+
+## Evidence
+### <tool>: <verdict>
+- Command and version
+- Scope: the scope-check line, or how the tool was proved able to fail
+- Findings: real / false / deliberate, out of how many sampled
+- The real ones, as path:line and what is wrong
+- Config that was needed, verbatim
+- To adopt it: what has to be fixed first
+
+## Not measured
+What, why, and the command that would do it
+```
+
+Every number comes from a command run in this session. Then answer in the chat
+with the verdict table, the two or three findings most worth acting on, and the
+report's path. Do not open tickets, commits or PRs; offer them if they fit.

@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Join complexity and coverage per function: CRAP = comp^2 * (1 - cov)^3 + comp.
+
+Usage: crap.py python RADON_JSON COVERAGE_JSON [--min-comp 8] [--max-cov 80]
+       crap.py js ESLINT_JSON COVERAGE_FINAL_JSON [same options]
+
+Python: `radon cc -j` and coverage.py's JSON report, both run from the same
+directory. JS/TS: ESLint `--format json` with the `complexity` rule at 0, and
+Istanbul's coverage-final.json.
+
+Lists, worst first, the functions with coverage < --max-cov and either
+complexity >= --min-comp or CRAP >= 30: complex code that tests do not reach.
+The last line counts the functions scored, the ones that could not be joined
+(`unmatched`: when many, do not read the list) and the files with no coverage
+data (`no_data`, named on stderr: test files are expected there, source files
+are not measured at all).
+"""
+import argparse
+import json
+import os
+import re
+import sys
+
+p = argparse.ArgumentParser(description=__doc__,
+                            formatter_class=argparse.RawDescriptionHelpFormatter)
+p.add_argument("stack", choices=["python", "js"])
+p.add_argument("complexity")
+p.add_argument("coverage")
+p.add_argument("--min-comp", type=int, default=8)
+p.add_argument("--max-cov", type=float, default=80)
+a = p.parse_args()
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def python(radon, cov):
+    files = {os.path.normpath(k): v for k, v in cov["files"].items()}
+    for path, blocks in radon.items():
+        data = files.get(os.path.normpath(path))
+        # radon reports a file it cannot parse as {"error": ...}
+        if data is None or isinstance(blocks, dict):
+            no_data.append(path)
+            continue
+        run, missed = data["executed_lines"], data["missing_lines"]
+        for b in blocks:
+            if b["type"] == "class":        # its methods are listed on their own
+                continue
+            span = range(b["lineno"], b["endline"] + 1)
+            hit = sum(n in span for n in run)
+            total = hit + sum(n in span for n in missed)
+            name = f'{b["classname"]}.{b["name"]}' if b.get("classname") else b["name"]
+            yield path, b["lineno"], name, b["complexity"], hit / total if total else 1.0
+
+
+def js(eslint, cov):
+    for result in eslint:
+        path = result["filePath"]
+        found = [m for m in result["messages"] if m["ruleId"] == "complexity"]
+        data = cov.get(path)
+        if data is None:
+            if found:
+                no_data.append(path)
+            continue
+        for m in found:
+            comp = re.search(r"complexity of (\d+)", m["message"])
+            name = re.search(r"'([^']+)'", m["message"])
+            name = name.group(1) if name else "(anonymous)"
+            fn = nearest(data["fnMap"].values(), m)
+            if not fn or not comp:
+                yield path, m["line"], name, 0, None
+                continue
+            lo, hi = pos(fn["loc"]["start"]), pos(fn["loc"]["end"])
+            hits = [data["s"][k] > 0 for k, s in data["statementMap"].items()
+                    if lo <= pos(s["start"]) and pos(s["end"]) <= hi]
+            yield (path, m["line"], name, int(comp.group(1)),
+                   sum(hits) / len(hits) if hits else 1.0)
+
+
+def pos(point):
+    # Istanbul writes an open end as column null: the rest of the line
+    column = point.get("column")
+    return point["line"], float("inf") if column is None else column
+
+
+def nearest(functions, message):
+    """The function declared on the message's line, closest to its column."""
+    same = [f for f in functions
+            if message["line"] in (f["decl"]["start"]["line"], f["loc"]["start"]["line"])]
+    return min(same, default=None, key=lambda f: abs(
+        (f["decl"]["start"].get("column") or 0) - (message["column"] - 1)))
+
+
+no_data = []
+rows = list({"python": python, "js": js}[a.stack](load(a.complexity), load(a.coverage)))
+scored = [(c * c * (1 - v) ** 3 + c, c, v * 100, f"{os.path.relpath(f)}:{n}", name)
+          for f, n, name, c, v in rows if v is not None]
+listed = sorted((r for r in scored if r[2] < a.max_cov and (r[1] >= a.min_comp or r[0] >= 30)), reverse=True)
+print("CRAP\tcomp\tcov%\tlocation\tfunction")
+for crap, comp, cov, where, name in listed:
+    print(f"{crap:.1f}\t{comp}\t{cov:.0f}\t{where}\t{name}")
+print(f"listed={len(listed)} scored={len(scored)} "
+      f"unmatched={len(rows) - len(scored)} no_data={len(no_data)}")
+for path in no_data:
+    print(f"no coverage data: {os.path.relpath(path)}", file=sys.stderr)
+sys.exit(0 if scored else 1)
