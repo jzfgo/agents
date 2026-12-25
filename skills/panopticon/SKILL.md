@@ -177,7 +177,8 @@ Take the first row that applies:
 ## 5. Report
 
 Write `.agents/panopticon/<YYYY-MM-DD>-report.md`, in the language the user is
-speaking, and leave it uncommitted. If one from today exists, add a suffix. If
+speaking, and leave it uncommitted. If one from today exists, number the new one:
+`<YYYY-MM-DD>-report-2.md`, then `-3`. If
 the repo's rules or a hook forbid writing in this checkout, never work around
 them: write the report where the repo has agents work (usually a worktree), or
 in `$TMP` if it has no such place, and give the absolute path and anything you

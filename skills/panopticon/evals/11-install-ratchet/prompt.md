@@ -14,7 +14,9 @@ after each result.
 ## Scenario
 
 - TypeScript service, pnpm, 80 files in `src/`. `node_modules` exists, with ESLint
-  9.39.5 and typescript-eslint. Clean tree, on a feature branch made for this work.
+  9.39.5 and typescript-eslint. On a feature branch made for this work.
+- `git status --short` prints ` M README.md` (the user is editing it) and
+  `?? .agents/` before you start. Both lines are still there at the end.
 - `.agents/panopticon/` holds one report, from today, whose commit is `HEAD`. Its
   only verdict to act on is ESLint: **Covered, with gaps**. The gap:
   `@typescript-eslint/no-explicit-any` is set to `warn` in `eslint.config.js`, so

@@ -24,8 +24,10 @@ when it should.
 
 ## 1. Read the report
 
-Take the latest `.agents/panopticon/*-report.md`. If this checkout has none, look
-in the others that `git worktree list` prints.
+Take the latest `.agents/panopticon/*-report*.md`: the newest date, and within it
+the highest number (`-report-2.md` is later than `-report.md`). If this checkout
+has none, look in the others that `git worktree list` prints. Name the report you
+used, with its commit and scope, in the plan.
 
 - **No report anywhere**: say so, offer to run `/panopticon` first, and stop.
   Do not measure, and do not suggest tools: nothing backs them yet.
@@ -76,6 +78,7 @@ raised as a decision: leave that part out.
 
 - Use the repo's own package manager, and respect its minimum age for new
   releases, if it sets one: take the newest version it accepts.
+- Save the output of `git status --short` first: step 5 compares against it.
 - Follow the repo's rules on where to work. Change only the files in the plan.
   If another one turns out to be needed, say so and ask.
 - Freeze debt as described below.
@@ -90,8 +93,15 @@ Use the command that CI runs, not the tool on its own, and in this order:
    when the tool gives no file count, the violation planted next is found.
 3. Plant one violation in a new file: the command fails, and the output names
    that check and that file. A failure from another check proves nothing.
-4. Remove the file. The command passes again, and `git status --short` lists the
-   planned files and nothing else.
+4. Remove the file. The command passes again, and `git status --short` differs
+   from the output saved in step 4 only in the planned files. What was there
+   before, such as the report or the user's own changes, stays as it was.
+
+A dependency audit (`pip-audit`, `npm audit`, `pnpm audit`) reads the manifest and
+the lockfile, so a new source file proves nothing. For proof 2, compare the number
+of packages it audited with the lockfile. For proof 3, run the same audit command
+in `$TMP`, on a copy of both files with a known vulnerable version: it fails and
+names that package. Never put that version in the repo's own files.
 
 A check that fails a proof, when its config cannot fix it, comes out again:
 undo its changes and report it as not installed, with the reason.
