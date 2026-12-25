@@ -33,8 +33,8 @@ for coverage.
 
     uvx deptry .
 
-- Scope: "Scanning N files". It skips `tests/` by default: pass
-  `--exclude 'tests/*'` to `scope-check.py` too.
+- Scope: "Scanning N files". It skips `tests/` and `setup.py` by default: pass
+  `--exclude 'tests/*' --exclude setup.py` to `scope-check.py` too.
 - **Without the project's environment it cannot map packages to modules** and
   invents findings: `google-cloud-storage` unused, `google` missing. When the
   project has a virtualenv, run it there: `uv run --frozen --with deptry deptry .`,
@@ -61,11 +61,12 @@ for coverage.
 - radon parses with the Python it runs on, and an older one fails on newer syntax
   without an error status. `unparsed` must be 0 before reading the list.
 - The suite must pass first. `no_data` source files were never seen by coverage:
-  put them in the report as gaps, whatever their complexity.
+  put them in the report as gaps, whatever their complexity, except the ones the
+  repo's coverage config leaves out on purpose (`omit`). List those apart.
 
 ### mutmut
 
-    mutmut run --max-children <cores - 1> "<package>.<module>.*"
+    uv run --with mutmut mutmut run --max-children <cores - 1> "<package>.<module>.*"
 
 Runs in a disposable clone (it writes `mutants/`), limited to the chosen
 modules. Tests that read files outside the package fail there: exclude them, and
