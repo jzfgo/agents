@@ -86,7 +86,7 @@ install" delivers the report and ends by naming the install command.
 | import-linter | `ignored_imports` (`ignore_imports` is deprecated) | fails | fails: "No matches for ignored import" |
 | dependency-cruiser 17 | `depcruise-baseline`, `--ignore-known` | exit 1 | **passes**: regenerate the baseline by hand |
 | knip 5 | `--max-issues N` | exit 1 over N | **passes**, and one issue can replace another |
-| Suppression comments | `git grep` count compared with `-eq N` | fails | fails until N is lowered |
+| Suppression comments | `git grep` count compared with `-eq N` | fails, once the file is tracked | fails until N is lowered |
 
 ## Left to the builder
 
