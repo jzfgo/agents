@@ -27,9 +27,9 @@ when it should.
 Take the latest `.agents/panopticon/*-report*.md`: the newest date, and within it
 the highest number (`-report-2.md` is later than `-report.md`, and `-report-10.md`
 than `-report-2.md`). Older audits chose their own suffix: if one from that date
-has no number, take the last one modified. If this checkout has none, look in the
-others that `git worktree list` prints. Name the report you used, with its commit
-and scope, in the plan.
+has a suffix that is not a number (`-report-b.md`), take the last one modified. If
+this checkout has none, look in the others that `git worktree list` prints. Name
+the report you used, with its commit and scope, in the plan.
 
 - **No report anywhere**: say so, offer to run `/panopticon` first, and stop.
   Do not measure, and do not suggest tools: nothing backs them yet.
@@ -69,7 +69,8 @@ one plan:
   CI, say that the gate can be skipped, and offer a workflow as a separate line.
 - A dependency audit goes there too. Say in the plan that it needs the network and
   that a new advisory can fail a PR that changed nothing, and that a CI step of
-  its own is the alternative.
+  its own is the alternative. This is a note, not a decision to wait for: use the
+  lint command unless the user chooses the separate step.
 - A git or agent hook that calls the tool directly needs the same options as the
   script, or the two will disagree.
 - Existing cycles are not frozen by default. Offer the choices: fix them first,

@@ -81,7 +81,7 @@ install" delivers the report and ends by naming the install command.
 
 | Tool | Mechanism | New debt | Debt that goes away |
 | --- | --- | --- | --- |
-| ESLint 9.39 | `--suppress-all`, `eslint-suppressions.json` | exit 1 | exit 2 until `--prune-suppressions` |
+| ESLint 9.39 (9.24 with `--suppress-rule`) | `--suppress-all`, `eslint-suppressions.json` | exit 1 | exit 2 until `--prune-suppressions` |
 | ruff 0.17 | `--add-noqa` with `RUF100` on | exit 1 | exit 1 until the `noqa` is removed |
 | import-linter 2.18 | `ignored_imports` (`ignore_imports` is deprecated) | fails | fails: "No matches for ignored import" |
 | dependency-cruiser 17 | `depcruise-baseline`, `--ignore-known` | exit 1 | **passes**: regenerate the baseline by hand |
