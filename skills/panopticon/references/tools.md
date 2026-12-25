@@ -168,7 +168,7 @@ production from development dependencies. It sends package names to the registry
 ### jscpd
 
     npx --yes jscpd@4 --min-tokens 50 --reporters json --output "$TMP/jscpd" --silent --ignore '**/*.test.*,**/test_*' <paths>
-    jq '[.statistics.formats[].sources | keys[]] | unique | map(select(test("\\.(tsx?|css)$"))) | length' "$TMP/jscpd/jscpd-report.json"
+    jq '[.statistics.formats[].sources | keys[]] | unique | map(select(test("\\.(tsx?|jsx?|css)$"))) | length' "$TMP/jscpd/jscpd-report.json"
 
 - Scope: that `jq`, which counts each path once, with the same extensions in its
   `test` as you pass to `scope-check.py`. jscpd's own totals count every `.tsx`
