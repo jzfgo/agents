@@ -66,7 +66,7 @@ for coverage.
 
 ### mutmut
 
-    uv run --with mutmut mutmut run --max-children <cores - 1> "<package>.<module>.*"
+    uv run --frozen --with mutmut mutmut run --max-children <cores - 1> "<package>.<module>.*"
 
 Runs in a disposable clone (it writes `mutants/`), limited to the chosen
 modules. Tests that read files outside the package fail there: exclude them, and
