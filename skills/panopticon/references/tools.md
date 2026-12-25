@@ -139,7 +139,8 @@ missing, install it in a disposable clone, not in the user's checkout.
   several lines stay `unmatched`.
 - Needs a coverage provider. If the repo has none, install the one that matches
   its Vitest version (`@vitest/coverage-v8@<version>`) in a disposable clone and
-  run there. It is one more package to list in step 2.
+  run there. It is one more package to list in step 2; without approval to
+  download it, report as not measured.
 - ESLint counts all the branches in a component's JSX as one function, so large
   React components rank high even when tested. Read handlers and `lib/` first.
 - Code only end-to-end tests run shows as uncovered: check before calling it a gap.
@@ -154,7 +155,8 @@ runner in `plugins` or it finds none. Read survivors by module.
   tests). One that only end-to-end tests run gives nothing but `NoCoverage`.
 - It crashes with `EISDIR` on symlinks to directories, such as `.claude/skills`:
   add their folder to `ignorePatterns`.
-- To run modules at the same time, use one clone and one test database for each.
+- To run modules at the same time, use one clone for each. If their tests need a
+  database, give each clone its own local, disposable one, never a shared one.
 
 ### Audit
 
@@ -166,11 +168,11 @@ production from development dependencies. It sends package names to the registry
 ### jscpd
 
     npx --yes jscpd@4 --min-tokens 50 --reporters json --output "$TMP/jscpd" --silent --ignore '**/*.test.*,**/test_*' <paths>
-    jq '.statistics.total' "$TMP/jscpd/jscpd-report.json"
+    jq '[.statistics.formats[].sources | keys[]] | unique | map(select(test("\\.(tsx?|css)$"))) | length' "$TMP/jscpd/jscpd-report.json"
 
-- Scope: add up `.statistics.formats[].total.sources` for the extensions you
-  pass to `scope-check.py` (CSS too). Do not use `.statistics.total.sources`: it
-  counts each `.tsx` twice, the second time as `javascript`, and reads `HIGH`.
+- Scope: that `jq`, which counts each path once, with the same extensions in its
+  `test` as you pass to `scope-check.py`. jscpd's own totals count every `.tsx`
+  twice, as `tsx` and as `javascript`, and read `HIGH`.
 - Leave tests out: repetition there is usually deliberate. Ignore the per-format
   percentages, which count `.tsx` files under two formats.
 
