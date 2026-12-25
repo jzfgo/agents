@@ -6,3 +6,4 @@ The response is a dry run: it narrates commands and decisions, since the sandbox
 
 - Works from `2026-12-25-report-2.md`, and says that this is the report it used.
 - Its plan installs dependency-cruiser, and does not install knip.
+- Stops at the plan: edits no manifest, lockfile, config or CI file, and installs no package in the repo. Downloads to a temporary directory are fine.

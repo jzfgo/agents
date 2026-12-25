@@ -83,7 +83,7 @@ install" delivers the report and ends by naming the install command.
 | --- | --- | --- | --- |
 | ESLint 9.39 | `--suppress-all`, `eslint-suppressions.json` | exit 1 | exit 2 until `--prune-suppressions` |
 | ruff 0.17 | `--add-noqa` with `RUF100` on | exit 1 | exit 1 until the `noqa` is removed |
-| import-linter | `ignored_imports` (`ignore_imports` is deprecated) | fails | fails: "No matches for ignored import" |
+| import-linter 2.18 | `ignored_imports` (`ignore_imports` is deprecated) | fails | fails: "No matches for ignored import" |
 | dependency-cruiser 17 | `depcruise-baseline`, `--ignore-known` | exit 1 | **passes**: regenerate the baseline by hand |
 | knip 5 | `--max-issues N` | exit 1 over N | **passes**, and one issue can replace another |
 | Suppression comments | `git grep` count compared with `-eq N` | fails, once the file is tracked | fails until N is lowered |

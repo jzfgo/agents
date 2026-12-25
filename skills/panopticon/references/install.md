@@ -25,9 +25,11 @@ when it should.
 ## 1. Read the report
 
 Take the latest `.agents/panopticon/*-report*.md`: the newest date, and within it
-the highest number (`-report-2.md` is later than `-report.md`). If this checkout
-has none, look in the others that `git worktree list` prints. Name the report you
-used, with its commit and scope, in the plan.
+the highest number (`-report-2.md` is later than `-report.md`, and `-report-10.md`
+than `-report-2.md`). Older audits chose their own suffix: if one from that date
+has no number, take the last one modified. If this checkout has none, look in the
+others that `git worktree list` prints. Name the report you used, with its commit
+and scope, in the plan.
 
 - **No report anywhere**: say so, offer to run `/panopticon` first, and stop.
   Do not measure, and do not suggest tools: nothing backs them yet.
@@ -65,6 +67,9 @@ one plan:
 - Put the check in the existing lint command. **Then check that CI calls that
   command**: if CI runs the linter directly, change that step or add one. With no
   CI, say that the gate can be skipped, and offer a workflow as a separate line.
+- A dependency audit goes there too. Say in the plan that it needs the network and
+  that a new advisory can fail a PR that changed nothing, and that a CI step of
+  its own is the alternative.
 - A git or agent hook that calls the tool directly needs the same options as the
   script, or the two will disagree.
 - Existing cycles are not frozen by default. Offer the choices: fix them first,
@@ -123,7 +128,7 @@ where the tool allows it.
 | --- | --- | --- |
 | ESLint 9.24+ | `eslint . --suppress-rule <rule>`, writes `eslint-suppressions.json` | Fails until `eslint . --prune-suppressions` |
 | ruff | `ruff check --add-noqa`, with `RUF100` selected. It adds comments to the code: say so in the plan | Fails until the `noqa` is removed |
-| import-linter | `ignored_imports` in the contract (`ignore_imports` in older versions) | Fails until the line is removed |
+| import-linter | `ignored_imports` in the contract (`ignore_imports` before 2.18) | Fails until the line is removed |
 | dependency-cruiser 17 | `depcruise-baseline`, then `--ignore-known` | **Still passes**: regenerate the baseline |
 | knip 5 | `--max-issues <N>` | **Still passes**: lower N by hand. One finding can also replace another |
 | Suppression comments | Count them with `git grep` and compare with `-eq <N>` | Fails until N is lowered |
@@ -131,4 +136,4 @@ where the tool allows it.
 - Tell the user how the count goes down, above all in the two rows where nothing
   forces it.
 - `git grep` sees only tracked files: `git add` the planted file to prove that
-  check, then remove it from the index too.
+  check, then take it out of the index and the disk with `git rm -f <file>`.

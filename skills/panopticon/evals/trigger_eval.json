@@ -9,6 +9,7 @@
   {"query": "instala lo que recomienda el informe de panopticon", "should_trigger": true},
   {"query": "add knip to our lint script", "should_trigger": false},
   {"query": "install eslint and prettier in this project", "should_trigger": false},
+  {"query": "install what the security report recommends", "should_trigger": false},
   {"query": "configura lefthook en este repo", "should_trigger": false},
   {"query": "fix the eslint errors in src/", "should_trigger": false},
   {"query": "why is the lint job red on main?", "should_trigger": false},
