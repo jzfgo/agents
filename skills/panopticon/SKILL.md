@@ -89,8 +89,11 @@ logic that matter, never the whole repo.
 
 If the user's request already approved the measurements, go on without asking.
 In a non-interactive run without that approval, download nothing and run no
-tests: use only what needs neither (the inventory, `git grep` counts, checks the
-repo already has installed) and list the rest as not measured, with its command.
+tests: use only what needs neither (the inventory, `git grep` counts, checks
+already present in `node_modules/.bin` or an existing virtualenv) and list the
+rest as not measured, with its command. Run those checks with
+`npx --no-install` or `uv run --no-sync --offline`: plain `npx` and `uv run`
+download what is missing.
 
 ## 3. Measure
 

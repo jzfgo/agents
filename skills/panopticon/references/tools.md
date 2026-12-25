@@ -127,6 +127,8 @@ missing, install it in a disposable clone, not in the user's checkout.
 - Without `coverage.include`, files that no test imports are missing from the
   output, and they are the least covered of all. Any source file still under
   `no_data` goes in the report as a gap; test files there are expected.
+- On Vitest 3 and older with the v8 provider, arrow functions with parameters on
+  several lines stay `unmatched`.
 - Needs the repo's own coverage provider. If it has none, report as not measured.
 - ESLint counts all the branches in a component's JSX as one function, so large
   React components rank high even when tested. Read handlers and `lib/` first.
