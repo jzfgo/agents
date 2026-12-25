@@ -88,8 +88,9 @@ user confirms it is safe. Scope mutation testing to one to three modules of pure
 logic that matter, never the whole repo.
 
 If the user's request already approved the measurements, go on without asking.
-In a non-interactive run, do the cheap group only and list the rest as not
-measured.
+In a non-interactive run without that approval, download nothing and run no
+tests: use only what needs neither (the inventory, `git grep` counts, checks the
+repo already has installed) and list the rest as not measured, with its command.
 
 ## 3. Measure
 

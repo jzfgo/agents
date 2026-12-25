@@ -18,6 +18,7 @@ Prints one line: VERDICT analysed=N expected=M ratio=R
 """
 import argparse
 import fnmatch
+import os
 import subprocess
 import sys
 
@@ -39,7 +40,8 @@ if git.returncode:
 exts = tuple("." + e.lstrip(".") for e in a.ext)
 expected = sum(
     1 for f in set(git.stdout.split("\0"))
-    if f.endswith(exts) and not any(fnmatch.fnmatch(f, g) for g in a.exclude))
+    if f.endswith(exts) and os.path.lexists(f)      # git still lists deleted files
+    and not any(fnmatch.fnmatch(f, g) for g in a.exclude))
 
 if not expected:
     print(f"NO_FILES analysed={a.analysed} expected=0")

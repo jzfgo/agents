@@ -57,7 +57,8 @@ for coverage.
     uvx radon cc -j <package> > "$TMP/radon.json"
     "$SKILL/scripts/crap.py" python "$TMP/radon.json" "$TMP/cov.json"
 
-- The suite must pass first. `no_data` files were never seen by coverage.
+- The suite must pass first. `no_data` source files were never seen by coverage:
+  put them in the report as gaps, whatever their complexity.
 
 ### mutmut
 
@@ -91,14 +92,16 @@ missing, install it in a disposable clone, not in the user's checkout.
   solution-style root), `tsPreCompilationDeps: true`, `doNotFollow` for
   `node_modules`, tests excluded. Start with `no-circular`, then add the
   boundaries the graph already keeps.
+- `scope-check.py --ext ts` counts `*.d.ts` too. Exclude them when a tool skips
+  declaration files, or it reads `LOW`.
 - Type-only cycles are harmless at runtime; say which kind each one is.
 - Version 18 refuses to start on some Node releases; 17 accepts them.
 
 ### knip
 
-    npx --yes knip@5 --no-progress --config "$TMP/knip.json"
+    "$TMP/js/node_modules/.bin/knip" --no-progress --config "$TMP/knip.json"
 
-- No file count. It fails loudly rather than silently: a source file or a
+- Major 5. No file count. It fails loudly rather than silently: a source file or a
   framework package reported as unused means a missing entry point.
 - Usual causes: service workers and config files loaded by a plugin (add to
   `entry`), packages imported only from CSS (`ignoreDependencies`), generated
@@ -116,10 +119,14 @@ missing, install it in a disposable clone, not in the user's checkout.
 
 ### Complexity against coverage
 
-    npx --no-install vitest run --coverage --coverage.reporter=json --coverage.reportsDirectory="$TMP/cov"
+    npx --no-install vitest run --coverage --coverage.reporter=json \
+      --coverage.reportsDirectory="$TMP/cov" --coverage.include='src/**/*.{ts,tsx}'
     npx --no-install eslint src --rule '{"complexity":["warn",0]}' --format json -o "$TMP/eslint.json"
     "$SKILL/scripts/crap.py" js "$TMP/eslint.json" "$TMP/cov/coverage-final.json"
 
+- Without `coverage.include`, files that no test imports are missing from the
+  output, and they are the least covered of all. Any source file still under
+  `no_data` goes in the report as a gap; test files there are expected.
 - Needs the repo's own coverage provider. If it has none, report as not measured.
 - ESLint counts all the branches in a component's JSX as one function, so large
   React components rank high even when tested. Read handlers and `lib/` first.

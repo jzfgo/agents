@@ -48,7 +48,10 @@ def python(radon, cov):
         for b in blocks:
             if b["type"] == "class":        # its methods are listed on their own
                 continue
-            span = range(b["lineno"], b["endline"] + 1)
+            # Importing the module runs the `def` line, so it is always covered
+            # and would hide a function no test calls. A one-liner has only that.
+            start = b["lineno"] + (b["endline"] > b["lineno"])
+            span = range(start, b["endline"] + 1)
             hit = sum(n in span for n in run)
             total = hit + sum(n in span for n in missed)
             name = f'{b["classname"]}.{b["name"]}' if b.get("classname") else b["name"]
@@ -86,11 +89,19 @@ def pos(point):
 
 
 def nearest(functions, message):
-    """The function declared on the message's line, closest to its column."""
-    same = [f for f in functions
-            if message["line"] in (f["decl"]["start"]["line"], f["loc"]["start"]["line"])]
-    return min(same, default=None, key=lambda f: abs(
-        (f["decl"]["start"].get("column") or 0) - (message["column"] - 1)))
+    """The function whose head, from its declaration to its body, has the message."""
+    line, column = message["line"], message["column"] - 1
+    heads = [f for f in functions
+             if f["decl"]["start"]["line"] <= line <= f["loc"]["start"]["line"]]
+    # ESLint marks an arrow function at its `=>`, after the parameters, so its
+    # declaration is the last one to start before that point.
+    if "arrow function" in message["message"].lower():
+        before = [f for f in heads if pos(f["decl"]["start"]) <= (line, column)]
+        if before:
+            return max(before, key=lambda f: pos(f["decl"]["start"]))
+    return min(heads, default=None, key=lambda f: (
+        abs(f["decl"]["start"]["line"] - line),
+        abs((f["decl"]["start"].get("column") or 0) - column)))
 
 
 no_data = []
