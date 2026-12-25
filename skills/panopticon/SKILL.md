@@ -84,8 +84,9 @@ groups, then ask once:
 - **Cheap** (seconds, static): list the packages that would be downloaded to
   the temporary directory and run.
 - **Expensive** (runs the test suite, once or many times): coverage for
-  complexity, and mutation testing. Say what each costs, from the suite's real
-  duration when known.
+  complexity, and mutation testing, which includes repeating by hand the
+  survivors to report. Say what each costs, from the suite's real duration when
+  known.
 
 Before proposing anything that runs the tests, check what they touch. If they
 could reach a real database or service, say so and leave them out unless the
@@ -121,6 +122,10 @@ For each tool:
    otherwise 15 spread across the categories. Sort them into real, false
    (say what fooled the tool) and deliberate. If a few lines of config remove a
    whole false category, add them and measure again.
+5. For mutation testing, **repeat by hand the survivors you will report as
+   gaps**: make the change in a disposable clone, run the tests that import the
+   module, and read what else guards that line. A survivor that another layer
+   catches (a second validation, a signature check) is not a gap.
 
 For dependency rules, read the real import graph first and write down the rules
 the code already keeps. Never invent a boundary: a rule the code breaks today is
