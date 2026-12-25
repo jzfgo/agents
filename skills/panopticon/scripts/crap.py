@@ -11,9 +11,11 @@ Istanbul's coverage-final.json.
 Lists, worst first, the functions with coverage < --max-cov and either
 complexity >= --min-comp or CRAP >= 30: complex code that tests do not reach.
 The last line counts the functions scored, the ones that could not be joined
-(`unmatched`: when many, do not read the list) and the files with no coverage
-data (`no_data`, named on stderr: test files are expected there, source files
-are not measured at all).
+(`unmatched`: when many, do not read the list), the files the complexity tool
+could not parse (`unparsed`: fix that first, their functions are missing) and
+the files with no coverage data (`no_data`: source files there are not measured
+at all). Both kinds of file are named on stderr, except test files with no
+coverage data, which are expected and only counted.
 """
 import argparse
 import json
@@ -40,8 +42,10 @@ def python(radon, cov):
     files = {os.path.normpath(k): v for k, v in cov["files"].items()}
     for path, blocks in radon.items():
         data = files.get(os.path.normpath(path))
-        # radon reports a file it cannot parse as {"error": ...}
-        if data is None or isinstance(blocks, dict):
+        if isinstance(blocks, dict):        # {"error": ...}
+            unparsed.append((path, blocks.get("error", "")))
+            continue
+        if data is None:
             no_data.append(path)
             continue
         run, missed = data["executed_lines"], data["missing_lines"]
@@ -62,6 +66,10 @@ def js(eslint, cov):
     for result in eslint:
         path = result["filePath"]
         found = [m for m in result["messages"] if m["ruleId"] == "complexity"]
+        fatal = [m["message"] for m in result["messages"] if m.get("fatal")]
+        if fatal:
+            unparsed.append((path, fatal[0]))
+            continue
         data = cov.get(path)
         if data is None:
             if found:
@@ -104,7 +112,8 @@ def nearest(functions, message):
         abs((f["decl"]["start"].get("column") or 0) - column)))
 
 
-no_data = []
+TEST = re.compile(r"(^|/)(tests?|__tests__)/|(^|/)(test_|conftest\.)|_test\.|\.(test|spec)\.")
+no_data, unparsed = [], []
 rows = list({"python": python, "js": js}[a.stack](load(a.complexity), load(a.coverage)))
 scored = [(c * c * (1 - v) ** 3 + c, c, v * 100, f"{os.path.relpath(f)}:{n}", name)
           for f, n, name, c, v in rows if v is not None]
@@ -113,7 +122,12 @@ print("CRAP\tcomp\tcov%\tlocation\tfunction")
 for crap, comp, cov, where, name in listed:
     print(f"{crap:.1f}\t{comp}\t{cov:.0f}\t{where}\t{name}")
 print(f"listed={len(listed)} scored={len(scored)} "
-      f"unmatched={len(rows) - len(scored)} no_data={len(no_data)}")
-for path in no_data:
-    print(f"no coverage data: {os.path.relpath(path)}", file=sys.stderr)
+      f"unmatched={len(rows) - len(scored)} unparsed={len(unparsed)} no_data={len(no_data)}")
+for path, error in unparsed:
+    print(f"not parsed: {os.path.relpath(path)}: {error}", file=sys.stderr)
+source = [p for p in map(os.path.relpath, no_data) if not TEST.search(p)]
+for path in source:
+    print(f"no coverage data: {path}", file=sys.stderr)
+if len(source) < len(no_data):
+    print(f"no coverage data: {len(no_data) - len(source)} test files", file=sys.stderr)
 sys.exit(0 if scored else 1)

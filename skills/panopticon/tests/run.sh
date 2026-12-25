@@ -39,7 +39,10 @@ py() { "$K/scripts/crap.py" python radon.json cov.json; }
 check "untested method: 10^2 + 10"        0 $'110.0\t10\t0\tm.py:2\tC.bad'  py
 check "under 8 but CRAP over 30 is kept"  0 $'56.0\t7\t0\tm.py:11\tsmall'   py
 check "tested function and class skipped" 0 "listed=2 scored=4 unmatched=0" py
-check "file without data is named"        0 "no coverage data: broken.py"   py
+check "unparsed file is not a coverage gap" 0 "not parsed: broken.py: invalid syntax" py
+check "unparsed and no data apart"        0 "unparsed=1 no_data=0"          py
+echo '{"files": {"n.py": {"executed_lines": [], "missing_lines": []}}}' > other.json
+check "source file without data is named" 1 "no coverage data: m.py"        "$K/scripts/crap.py" python radon.json other.json
 
 python3 - "$T" <<'P'
 import json, sys
@@ -53,6 +56,9 @@ json.dump([
                                  msg("Function 'ghost'", 50, 1, 9),
                                  msg("Arrow function", 12, 3, 20)]},
     {"filePath": sys.argv[1] + "/src/b.ts", "messages": [msg("Function 'x'", 1, 1, 9)]},
+    {"filePath": sys.argv[1] + "/src/sub/a.test.ts", "messages": [msg("Function 't'", 1, 1, 9)]},
+    {"filePath": sys.argv[1] + "/src/c.ts", "messages": [
+        {"ruleId": None, "fatal": True, "line": 1, "column": 1, "message": "Parsing error: x"}]},
 ], open("eslint.json", "w"))
 json.dump({f: {
     "fnMap": {"0": {"decl": span(at(1, 0), at(1, 5)), "loc": span(at(1, 10), at(9, 1))},
@@ -66,7 +72,7 @@ js() { "$K/scripts/crap.py" js eslint.json final.json; }
 check "two functions on one line, by column" 0 $'72.0\t8\t0\tsrc/a.ts:1\t(anonymous)' js
 check "outer function counts both"           0 $'19.1\t9\t50\tsrc/a.ts:1\touter'      js
 check "arrow with parameters on several lines" 0 $'420.0\t20\t0\tsrc/a.ts:12'          js
-check "unmatched apart from no data"         0 "scored=3 unmatched=1 no_data=1"       js
+check "unmatched apart from no data"         0 "scored=3 unmatched=1 unparsed=1 no_data=2"       js
 echo '{}' > none.json
 check "nothing scored fails"                 1 "scored=0" "$K/scripts/crap.py" js eslint.json none.json
 exit $rc

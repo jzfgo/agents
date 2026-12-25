@@ -33,7 +33,8 @@ for coverage.
 
     uvx deptry .
 
-- Scope: "Scanning N files" (it includes tests).
+- Scope: "Scanning N files". It skips `tests/` by default: pass
+  `--exclude 'tests/*'` to `scope-check.py` too.
 - **Without the project's environment it cannot map packages to modules** and
   invents findings: `google-cloud-storage` unused, `google` missing. When the
   project has a virtualenv, run it there: `uv run --frozen --with deptry deptry .`,
@@ -54,13 +55,17 @@ for coverage.
     COVERAGE_FILE="$TMP/.coverage" UV_PROJECT_ENVIRONMENT="$TMP/venv" \
       uv run --frozen --with pytest-cov pytest -q -p no:cacheprovider \
       --cov=<package> --cov-report=json:"$TMP/cov.json"
-    uvx radon cc -j <package> > "$TMP/radon.json"
+    uvx --python <the project's version> radon cc -j <package> > "$TMP/radon.json"
     "$SKILL/scripts/crap.py" python "$TMP/radon.json" "$TMP/cov.json"
 
+- radon parses with the Python it runs on, and an older one fails on newer syntax
+  without an error status. `unparsed` must be 0 before reading the list.
 - The suite must pass first. `no_data` source files were never seen by coverage:
   put them in the report as gaps, whatever their complexity.
 
 ### mutmut
+
+    mutmut run --max-children <cores - 1> "<package>.<module>.*"
 
 Runs in a disposable clone (it writes `mutants/`), limited to the chosen
 modules. Tests that read files outside the package fail there: exclude them, and
@@ -126,7 +131,7 @@ missing, install it in a disposable clone, not in the user's checkout.
 
 - Without `coverage.include`, files that no test imports are missing from the
   output, and they are the least covered of all. Any source file still under
-  `no_data` goes in the report as a gap; test files there are expected.
+  `no_data` goes in the report as a gap. `unparsed` must be 0.
 - On Vitest 3 and older with the v8 provider, arrow functions with parameters on
   several lines stay `unmatched`.
 - Needs the repo's own coverage provider. If it has none, report as not measured.

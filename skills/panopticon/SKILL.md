@@ -48,8 +48,12 @@ Read, do not run. Per stack, find:
   `.husky/`, agent hooks such as `.claude/settings.json`), CI workflows.
 - What those checks really enforce. Open the lint config: a rule set often
   covers a whole row of the catalogue (typescript-eslint's recommended set
-  already bans `as any` and `@ts-ignore`). Note what is configured but called
-  from nowhere: a gate nobody runs is not a gate.
+  already bans `as any` and `@ts-ignore`).
+- Where each gate can be got round. Does it run where a change cannot skip it
+  (CI), or only by hand or in a local hook? Compare any list kept by hand in its
+  config (modules in a contract, entry points, exclusions) with the files that
+  exist: a module missing from the list is not checked, and the gate stays green.
+  A gate called from nowhere is not a gate.
 - Decisions already taken: ADRs, spike notes, agent guidance files, an earlier
   report in `.agents/panopticon/`. A tool the team already rejected stays
   rejected unless the stated reason no longer holds.
@@ -67,7 +71,8 @@ Then map the inventory on the catalogue:
 | Would tests notice a wrong line? | mutmut | Stryker |
 
 A question an existing gate answers is **already covered**: do not measure it
-again and do not recommend a second tool for it. For another language, look for
+again and do not recommend a second tool for it. Running the installed gate once
+to check its scope is fine, with the approval in step 2. For another language, look for
 its usual tool per question, and say in the report that the choice is not backed
 by `references/tools.md`.
 
@@ -127,7 +132,9 @@ Take the first row that applies:
 
 | Condition | Verdict |
 | --- | --- |
+| An existing gate answers the question, but part of the code or some changes escape it | **Covered, with gaps**: name each gap and the smallest change that closes it |
 | An existing gate already answers the question | **Already covered** |
+| The team rejected the tool and the reason still holds | **Discard**, citing the decision; no need to run it |
 | The scope check never passed, or the tool did not run | **Not measured** (say what it would take) |
 | Most sampled findings are false because of the stack, and config cannot fix it | **Discard** |
 | It counts something nothing creates pressure on (type suppressions with no type checker) | **Discard for now**, naming what would change that |
@@ -147,8 +154,11 @@ Take the first row that applies:
 ## 5. Report
 
 Write `.agents/panopticon/<YYYY-MM-DD>-report.md`, in the language the user is
-speaking, and leave it uncommitted. If one from today exists, add a suffix. Use
-this structure:
+speaking, and leave it uncommitted. If one from today exists, add a suffix. If
+the repo's rules or a hook forbid writing in this checkout, never work around
+them: write the report where the repo has agents work (usually a worktree), or
+in `$TMP` if it has no such place, and give the absolute path and anything you
+created for it. Use this structure:
 
 ```markdown
 # Panopticon: <repo>
@@ -159,7 +169,7 @@ Commit <sha> · <date> · scope: <repo or path>
 | Tool | Question | Verdict | Why (one line) |
 
 ## Already covered
-| Question | Gate | Where it runs |
+| Question | Gate | Where it runs | Gaps |
 
 ## Evidence
 ### <tool>: <verdict>
