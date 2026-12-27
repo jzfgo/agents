@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests for scope-check.py and crap.py. Run by hand; no CI runs them.
+# Tests for scope-check.py, crap.py and drift.py. Run by hand; no CI runs them.
 # Needs git and python3. Works in a temporary folder. Exits 1 if any check fails.
 
 K=$(cd "$(dirname "$0")/.." && pwd) || exit 1
@@ -75,4 +75,65 @@ check "arrow with parameters on several lines" 0 $'420.0\t20\t0\tsrc/a.ts:12'   
 check "unmatched apart from no data"         0 "scored=3 unmatched=1 unparsed=1 no_data=2"       js
 echo '{}' > none.json
 check "nothing scored fails"                 1 "scored=0" "$K/scripts/crap.py" js eslint.json none.json
+
+# drift.py: `old.*` and `new.*` are two measurements of the same tool
+drift() { "$K/scripts/drift.py" "$@"; }
+python3 - <<'P'
+import json
+def stryker(out, *mutants, name="src/a.ts", pad=0):
+    """mutants: (line, status). Every line of the file is the same `if`."""
+    source = "\n" * pad + "if (a > b) go()\n" * 3
+    at = lambda n: {"start": {"line": n + pad, "column": 5}, "end": {"line": n + pad, "column": 10}}
+    json.dump({"schemaVersion": "1", "files": {name: {"source": source, "mutants": [
+        {"id": str(i), "mutatorName": "EqualityOperator", "replacement": "a >= b", "status": st,
+         "location": at(n)} for i, (n, st) in enumerate(mutants)]}}}, open(out, "w"))
+S, K = "Survived", "Killed"
+stryker("st.json", (1, S), (2, K))
+stryker("st-moved.json", (1, S), (2, K), pad=10)
+stryker("st-second.json", (1, S), (2, "NoCoverage"))
+stryker("st-killed.json", (1, K), (2, K))
+stryker("st-renamed.json", (1, S), (2, K), name="src/b.ts")
+stryker("st-none.json")
+
+def jscpd(out, *pairs, sources=5):
+    """pairs: (format, first, second), each file as (name, start line)."""
+    side = lambda f: {"name": f[0], "start": f[1], "end": f[1] + 9}
+    json.dump({"statistics": {"total": {"sources": sources}}, "duplicates": [
+        {"format": k, "firstFile": side(a), "secondFile": side(b), "lines": 10,
+         "fragment": "const x = 1\n  go(x)"} for k, a, b in pairs]}, open(out, "w"))
+a, b, c = ("a.tsx", 1), ("b.tsx", 5), ("c.tsx", 7)
+jscpd("cp.json", ("tsx", a, b), ("javascript", a, b))
+jscpd("cp-swapped.json", ("tsx", ("b.tsx", 9), a))
+jscpd("cp-third.json", ("tsx", a, b), ("tsx", a, c))
+jscpd("cp-none.json", sources=0)
+P
+printf 'R100\tsrc/a.ts\tsrc/b.ts\n' > renames
+same="new=0 gone=0 same=1"
+check "drift: moved survivor is not new"     0 "$same"                 drift stryker st.json st-moved.json
+check "drift: second identical survivor"     0 "new=1 gone=0 same=1"   drift stryker st.json st-second.json
+check "drift: new one says where and what"   0 $'NEW\tsrc/a.ts:2\tEqualityOperator (NoCoverage): a > b -> a >= b' drift stryker st.json st-second.json
+check "drift: killed survivor is gone"       0 "new=0 gone=1 same=0"   drift stryker st.json st-killed.json
+check "drift: renamed file, not told"        0 "new=1 gone=1 same=0"   drift stryker st.json st-renamed.json
+check "drift: renamed file, told"            0 "$same"                 drift stryker st.json st-renamed.json --renames renames
+check "drift: no mutants on one side"        2 "st-none.json"          drift stryker st.json st-none.json
+check "drift: missing input"                 2 "nowhere.json"          drift stryker nowhere.json st.json
+check "drift: another tool's report"         2 "cp.json"               drift stryker st.json cp.json
+check "drift: clone order and double format" 0 "$same"                 drift jscpd cp.json cp-swapped.json
+check "drift: third copy is new"             0 "new=1 gone=0 same=1"   drift jscpd cp.json cp-third.json
+check "drift: jscpd saw no files"            2 "cp-none.json"          drift jscpd cp.json cp-none.json
+crap() { # output file, summary, rows...
+  local out=$1 sum=$2; shift 2
+  { printf 'CRAP\tcomp\tcov%%\tlocation\tfunction\n'; printf '%b\n' "$@"; echo "$sum unmatched=0 unparsed=0 no_data=0"; } > "$out"
+}
+crap c1 "listed=1 scored=9" '90.0\t9\t0\tsrc/a.ts:1\tf'
+crap c2 "listed=2 scored=9" '420.0\t20\t0\tsrc/a.ts:8\tf' '90.0\t9\t0\tsrc/a.ts:3\tg'
+crap c3 "listed=0 scored=0"
+check "drift: new complex function"          0 $'NEW\tsrc/a.ts:3\tg'   drift crap c1 c2
+check "drift: listed function got worse"     0 $'WORSE\tsrc/a.ts:8\tf: complexity 9 -> 20' drift crap c1 c2
+check "drift: worse still counts as same"    0 "new=1 gone=0 same=1"   drift crap c1 c2
+check "drift: nothing scored"                2 "c3"                    drift crap c1 c3
+printf 'm.py\tf: x -> y\n' > l1; printf 'm.py\tf: x -> y\nm.py\tf: x -> y\n' > l2; : > l0; echo 'no tab' > lbad
+check "drift: repeated line is new"          0 "new=1 gone=0 same=1"   drift lines l1 l2
+check "drift: empty list is a valid one"     0 "new=0 gone=1 same=0"   drift lines l1 l0
+check "drift: line without a tab"            2 "lbad"                  drift lines l1 lbad
 exit $rc
