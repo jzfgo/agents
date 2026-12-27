@@ -47,7 +47,8 @@ report's commit is `HEAD`.
 Say what changed since the report. A tool whose verdict no longer holds leaves
 the plan. For dependency rules, a rule the code breaks now is not installed: name
 the import that breaks it and ask whether the code or the rule is wrong. Install
-the rules that still hold.
+the rules that still hold. When only type imports break it, offer a third choice:
+let the rule accept them and still forbid the rest (`references/tools.md`).
 
 ## 3. Plan and ask
 
@@ -73,6 +74,8 @@ one plan:
   lint command unless the user chooses the separate step.
 - A git or agent hook that calls the tool directly needs the same options as the
   script, or the two will disagree.
+- A deliberate finding needs an exception. Say in the plan what the exception
+  stops the check from seeing, and whether it adds a comment to the code.
 - Existing cycles are not frozen by default. Offer the choices: fix them first,
   freeze the known ones, or leave the rule out.
 
@@ -92,16 +95,28 @@ raised as a decision: leave that part out.
 
 ## 5. Prove each check
 
-Use the command that CI runs, not the tool on its own, and in this order:
+Use the command that CI runs, not the tool on its own, and run it **where the
+repo's work happens**. If its rules, its hooks or `git worktree list` show that
+work is done in worktrees, run proofs 1 and 3 in one at the usual place too. A
+pass in a clone or in the root checkout does not cover it: a tool can read ignore
+files and paths differently there. If you are already working in such a worktree,
+that one is enough. Otherwise create a new one with a detached `HEAD`, copy the
+planned files in, then install its dependencies, and remove it when the proofs are
+done or when you stop to ask. **Never use or change any other worktree that was
+already there**: it holds someone's work.
+
+In this order:
 
 1. It passes on the repo as it is.
 2. The tool analyses the files it should: `scripts/scope-check.py` says `OK`, or,
    when the tool gives no file count, the violation planted next is found.
-3. Plant one violation in a new file: the command fails, and the output names
-   that check and that file. A failure from another check proves nothing.
-4. Remove the file. The command passes again, and `git status --short` differs
-   from the output saved in step 4 only in the planned files. What was there
-   before, such as the report or the user's own changes, stays as it was.
+3. Plant a violation of **each rule installed**, in new files: the command fails,
+   and the output names every rule and its file. One file can break several rules.
+   A failure from another check, or from another rule, proves nothing. When the
+   script stops at the first check that fails, plant for one check at a time.
+4. Remove what you planted. The command passes again, and `git status --short`
+   differs from the output saved in step 4 only in the planned files. What was
+   there before, such as the report or the user's own changes, stays as it was.
 
 A dependency audit (`pip-audit`, `npm audit`, `pnpm audit`) reads the manifest and
 the lockfile, so a new source file proves nothing. For proof 2, compare the number
@@ -109,8 +124,11 @@ of packages it audited with the lockfile. For proof 3, run the same audit comman
 in `$TMP`, on a copy of both files with a known vulnerable version: it fails and
 names that package. Never put that version in the repo's own files.
 
-A check that fails a proof, when its config cannot fix it, comes out again:
-undo its changes and report it as not installed, with the reason.
+When a proof fails and the fix is in a file the plan does not name, such as
+`.gitignore`, stop and ask, even if the user approved the plan in advance. A check
+that fails a proof, when neither its config nor a change the user accepts can fix
+it, comes out again: undo its changes and report it as not installed, with the
+reason.
 
 ## 6. Hand over
 
