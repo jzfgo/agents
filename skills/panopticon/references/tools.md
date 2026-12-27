@@ -101,6 +101,9 @@ missing, install it in a disposable clone, not in the user's checkout.
 - `scope-check.py --ext ts` counts `*.d.ts` too. Exclude them when a tool skips
   declaration files, or it reads `LOW`.
 - Type-only cycles are harmless at runtime; say which kind each one is.
+- To let a boundary accept `import type` and forbid the rest, add
+  `dependencyTypesNot: ["type-only"]` to the rule's `to`. It needs
+  `tsPreCompilationDeps: true`, which is what makes type imports visible.
 - Version 18 refuses to start on some Node releases; 17 accepts them.
 
 ### knip
@@ -115,6 +118,15 @@ missing, install it in a disposable clone, not in the user's checkout.
   reason not to adopt it.
 - Most "unused exports" are used inside their own file: the `export` is spare,
   the code is not dead. Set `ignoreExportsUsedInFile: true` before sampling.
+- For one deliberate unused export: `"ignoreIssues": {"<file>": ["exports"]}`
+  leaves the code alone but hides every unused export of that file; `@public` in
+  the export's JSDoc covers only that export, but edits the code.
+- **In a worktree under an ignored folder, such as `.claude/worktrees/`, it can
+  report files that only `package.json` or a workflow calls as unused**, while a
+  clone of the same commit passes (seen with 5.88.1). It reads a `.gitignore` line
+  such as `.claude/worktrees/` as matching at any depth. Write it with a leading
+  slash: git ignores the same, and knip passes. Adding the files to `entry` also
+  works, but then knip never reports them as unused.
 
 ### type-coverage
 
