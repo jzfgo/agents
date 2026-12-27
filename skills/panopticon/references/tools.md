@@ -125,8 +125,9 @@ missing, install it in a disposable clone, not in the user's checkout.
   report files that only `package.json` or a workflow calls as unused**, while a
   clone of the same commit passes (seen with 5.88.1). It reads a `.gitignore` line
   such as `.claude/worktrees/` as matching at any depth. Write it with a leading
-  slash: git ignores the same, and knip passes. Adding the files to `entry` also
-  works, but then knip never reports them as unused.
+  slash: git ignores the same, and knip passes. That edits the repo's
+  `.gitignore`, so ask first unless the approved plan names it. Adding the files to
+  `entry` also works, but then knip never reports them as unused.
 
 ### type-coverage
 

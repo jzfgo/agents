@@ -97,10 +97,12 @@ raised as a decision: leave that part out.
 
 Use the command that CI runs, not the tool on its own, and run it **where the
 repo's work happens**. If its rules, its hooks or `git worktree list` show that
-work is done in worktrees, run proofs 1 and 3 in one at the usual place too, with
-its own dependencies and the planned files copied in. A pass in a clone or in the
-root checkout does not cover it: a tool can read ignore files and paths
-differently there. Remove the worktree if you made it.
+work is done in worktrees, run proofs 1 and 3 in one at the usual place too. A
+pass in a clone or in the root checkout does not cover it: a tool can read ignore
+files and paths differently there. If you are already working in such a worktree,
+that one is enough. Otherwise create a new one from `HEAD`, install its
+dependencies, copy the planned files in, and remove it when the proofs are done.
+**Never use or change a worktree that was already there**: it holds someone's work.
 
 In this order:
 
@@ -121,8 +123,11 @@ of packages it audited with the lockfile. For proof 3, run the same audit comman
 in `$TMP`, on a copy of both files with a known vulnerable version: it fails and
 names that package. Never put that version in the repo's own files.
 
-A check that fails a proof, when its config cannot fix it, comes out again:
-undo its changes and report it as not installed, with the reason.
+When a proof fails and the fix is in a file the plan does not name, such as
+`.gitignore`, stop and ask, even if the user approved the plan in advance. A check
+that fails a proof, when neither its config nor a change the user accepts can fix
+it, comes out again: undo its changes and report it as not installed, with the
+reason.
 
 ## 6. Hand over
 
