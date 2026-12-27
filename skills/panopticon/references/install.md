@@ -100,9 +100,10 @@ repo's work happens**. If its rules, its hooks or `git worktree list` show that
 work is done in worktrees, run proofs 1 and 3 in one at the usual place too. A
 pass in a clone or in the root checkout does not cover it: a tool can read ignore
 files and paths differently there. If you are already working in such a worktree,
-that one is enough. Otherwise create a new one from `HEAD`, install its
-dependencies, copy the planned files in, and remove it when the proofs are done.
-**Never use or change a worktree that was already there**: it holds someone's work.
+that one is enough. Otherwise create a new one with a detached `HEAD`, copy the
+planned files in, then install its dependencies, and remove it when the proofs are
+done or when you stop to ask. **Never use or change any other worktree that was
+already there**: it holds someone's work.
 
 In this order:
 
