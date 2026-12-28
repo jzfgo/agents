@@ -22,6 +22,10 @@ Write the profile to the location `SKILL.md` resolved: a project-local
 exists, create `~/.write-like-me/` and say so — a profile written somewhere the
 other modes don't look is a profile nobody will ever load.
 
+If the author supplied the profile as attachments or project files, that copy is
+read-only: write to `~/.write-like-me/` and hand the result over as described in
+"Hand over the files".
+
 ## Choose the surface first
 
 The three passes are identical everywhere; only how you get text differs.
@@ -468,6 +472,23 @@ Set expectations while you're there: a voice profile makes text read like the
 author, and it reduces but does not eliminate AI-detector signal. Anyone who
 tells you otherwise is selling something.
 
+## Hand over the files
+
+A home directory is not always permanent. In a chat, or any sandbox that lasts
+one session, `~/.write-like-me/` disappears with the conversation and takes the
+whole extraction with it. Unless you know the disk is the author's own computer,
+finish by giving them the profile to download:
+
+- Deliver the complete profile, `regression/` included, as one zip named
+  `write-like-me-profile.zip`. If you can't make a zip, deliver each file. With no
+  file tools at all, print each file in its own code block under its name.
+- Say how to use it next time: attach the files to a new conversation, add them
+  to a project's files, or unzip them into `~/.write-like-me/` on a computer.
+- Say that the profile holds quotations from their writing and facts about them,
+  so it is private.
+
+Never say the profile is saved when the only copy is in a temporary disk.
+
 ## When the profile already exists
 
 Don't reach for a full extraction. `update.md` owns that path, and it is the
@@ -492,4 +513,4 @@ the most expensive information in it.
 The three-pass structure, the eight dimensions, the review and calibration
 taxonomies, and the label-to-section mapping derive from
 [sam-dumont/claude-skills](https://github.com/sam-dumont/claude-skills)
-(MIT, Copyright (c) 2025 Sam Dumont). See `NOTICE` at the repository root.
+(MIT, Copyright (c) 2025 Sam Dumont). See `NOTICE` in this skill's folder.

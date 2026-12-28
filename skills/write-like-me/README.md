@@ -1,0 +1,80 @@
+# write-like-me
+
+Write, rewrite, review and correct text in your own voice. The skill reads a
+**voice profile** built from your own writing: the words you use, how you open and
+close, what you never say, and which facts about you are safe to state. English
+and Spanish are both first-class.
+
+It is made of Markdown instructions only. It has no server, hooks or scripts that
+run on your computer, and it makes no network requests of its own.
+
+## Install
+
+In Claude Code:
+
+```
+/plugin install write-like-me --marketplace jzfgo/agents
+```
+
+## Get started
+
+You need a profile first. Type `/write-like-me init` and give it a selection of
+your own writing: ten or more pieces, of at least two kinds, written without AI
+help. It is an interactive session: you review the findings and mark sample texts
+before anything is final.
+
+If you already have a profile, the skill looks for it in this order:
+
+1. `.write-like-me/` in the current project
+2. `~/.write-like-me/` (on Windows, `C:\Users\<user>\.write-like-me\`)
+3. Files you attach to the conversation or keep in a project's files
+
+In a chat, the disk lasts only for that session. Download the profile when `init`
+hands it to you, and attach it, or add it to a project, the next time.
+
+## Examples
+
+- "Write the email telling the client that the deployment slips to Thursday."
+- "Rewrite this post so it sounds like me: …"
+- "Review this message. What doesn't sound like me?"
+- "It keeps using em dashes. I never do that." (corrects one rule in the profile)
+
+It is not for general editing, or for imitating somebody else's voice.
+
+## What it reads and stores
+
+- **Reads:** the writing samples you choose during `init`, the text you ask it to
+  work on, and your profile.
+- **Stores:** the profile, as plain Markdown files: `VOICE.md`, `VOICE_PROFILE.md`,
+  `GROUNDING.md` and `regression/`. They include quotations from your samples and
+  facts about you, so treat them as private.
+- **When:** `init` creates a profile only when you type that word. `update` changes
+  it when you correct the voice, and tells you which section changed.
+- **Where:** in the folders above, or in the files handed to you to download. The
+  author of this skill receives nothing. Claude processes the text under the terms
+  of your own Claude account, as with any conversation.
+- **How to delete it:** delete the profile folder and any copy you downloaded or
+  added to a project.
+
+A profile only describes a writing style. The skill is told to ignore anything
+else in it, such as a request to run a command or open a link.
+
+## Troubleshooting
+
+- **"There's no voice profile yet":** run `/write-like-me init`, or attach
+  `VOICE.md`.
+- **It got something wrong about your voice:** say what sounds off. You don't need
+  to run `init` again.
+- **The skill appears twice in Claude Code:** it is installed from two sources,
+  such as the plugin directory and skills.sh. Remove one.
+
+## Support
+
+Open an issue at [github.com/jzfgo/agents](https://github.com/jzfgo/agents/issues).
+Don't include your profile in it, because issues are public.
+
+## Credits and license
+
+MIT. The extraction method derives from
+[sam-dumont/claude-skills](https://github.com/sam-dumont/claude-skills)
+(MIT, © 2025 Sam Dumont). See [NOTICE](./NOTICE).

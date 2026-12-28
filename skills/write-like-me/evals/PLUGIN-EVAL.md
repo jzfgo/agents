@@ -12,7 +12,8 @@ claude plugin eval skills/write-like-me --ablation with-without --scaffold --all
   `fixtures/perfil-de-prueba/`) into the sandbox cwd
   as `.write-like-me/` via `context.scaffold_script`. The script is
   self-contained and strips the fixture's "PERFIL DE PRUEBA" banners: with them
-  the skill (correctly) refuses to write for a made-up author.
+  the skill (correctly) refuses to write for a made-up author. Case 09 stages
+  only `VOICE.md`, in `uploads/`, as an attached profile.
 - `--allow-tools Write Edit` — case 04 (`update`) edits the staged profile.
 - `--judge-model sonnet` — the default judge (haiku) is too small for these rubrics.
 - Run it from the repo root with the skill as the target. The cases share
@@ -58,6 +59,7 @@ Headline number: **Δ** (with-plugin score minus without-plugin score).
 | 06-no-profile-stops | missing-profile guard | stops and points to `/write-like-me init` |
 | 07-neg-cofounder-voice | should NOT fire | someone else's voice |
 | 08-neg-tighten-scratch | should NOT fire | generic editing |
+| 09-attached-profile | supplied profile | **none by design**: the prompt names the file, so the baseline reads it too (1.00 in both arms, 3 runs). Guards against stopping when the only profile is an attached `VOICE.md` |
 | 99-leak-canary | harness isolation | **none by design**: both arms must pass. It fails only if a run can read the eval dir (see Isolation) |
 
 ## Side-channel ceilings

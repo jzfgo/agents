@@ -12,8 +12,8 @@ out to need a real re-extraction, `init` handles that and knows to keep the
 existing profile as its starting draft.
 
 Resolve the profile the way `SKILL.md` does: project-local `.write-like-me/`
-first, then `~/.write-like-me/`. If there is none, this is an `init`, not an
-update — say so and stop.
+first, then `~/.write-like-me/`, then one the user supplied. If there is none,
+this is an `init`, not an update — say so and stop.
 
 Run the regression suite first (`regression-suite.md` explains how to read the
 results), then match the fix to what the suite tells you:
@@ -78,3 +78,9 @@ Whatever the fix, do these two things or it will come back:
 
 Then tell the author which file and which section you changed, in one line. They
 own the profile; a silent edit to it is worse than no edit.
+
+If the profile came from attachments or project files, or the disk won't outlast
+the session, the edit is lost unless you hand it back. Deliver every file you
+changed, complete, and tell the author to replace their copy with it. Create the
+regression suite or `VOICE_PROFILE.md` if they didn't attach it, and say that you
+did, so they merge it with theirs instead of overwriting it.
