@@ -83,7 +83,7 @@ An array of `{ "query": "...", "should_trigger": true|false }` objects. Include 
 
 1. Create `skills/<skill-name>/SKILL.md` with frontmatter and instructions.
 2. Create at least 2–3 functional test cases under `skills/<skill-name>/evals/`, as case directories (see *Which eval format to use* above).
-3. Create `skills/<skill-name>/evals/trigger_eval.json` with a mix of positive and negative trigger examples — negative examples are especially important to prevent the skill from firing on superficially similar queries.
+3. Create `skills/<skill-name>/evals/trigger_eval.json` with a mix of positive and negative trigger examples — negative examples are especially important to prevent the skill from firing on superficially similar queries. Skip this step if the skill has `disable-model-invocation: true`.
 4. Create `skills/<skill-name>/.claude-plugin/plugin.json` with skill metadata.
 5. Run `ln -s ../../skills/<skill-name> .agents/skills/<skill-name>` and commit the symlink.
 6. Add an entry to `.claude-plugin/marketplace.json` under `plugins[]`.
