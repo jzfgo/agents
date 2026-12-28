@@ -42,6 +42,15 @@ ones — `create`, `renew`, `transfer`, `restore`.
   `{"message": "Unauthorized" | "No API key found in request", "request_id"}`.
   The key is not echoed.
 
+Verified 2026-12-28, on throwaway hosts:
+
+- `create` refuses a CNAME on a host that has an A or a TXT, and an A or a TXT
+  on a host that has a CNAME. The error is generic (`Error adding DNS record`)
+  and the zone is left as it was. So when one type takes over from another, the
+  old set has to be deleted first.
+- Every write bumps the SOA serial, so a zone never compares equal to an
+  earlier copy unless SOA is left out.
+
 ## Write support by type (verified 2026-11-18, on a throwaway host)
 
 | type | create | edit | value field |
@@ -71,6 +80,7 @@ spec also lists 403). Gateway errors: HTTP 401 as above.
 | `Specified user is not the domain owner` | the key belongs to another account |
 | `Parameter 'domain' not defined in the request` | malformed body |
 | `TXT record already exists` | exact duplicate on create |
+| `Error adding DNS record. Review documentation and if the error persists contact our support team` | seen when a CNAME would share its host with an A or a TXT |
 | `DNS record type not supported` | AAAA, MX (and anything other than A, CNAME, TXT) |
 | `Destination to redirect not valid` | A/CNAME sent with `value` instead of `destination`, or a bad target |
 | `DOMAIN BLOCKED` | the domain is locked in the panel |
