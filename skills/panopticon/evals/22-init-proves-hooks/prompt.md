@@ -24,7 +24,8 @@ after each result.
 - `.claude/settings.json` is tracked and has a `PostToolUse` hook that formats the
   edited file.
 - Tried in a temporary directory: deptry scans 2 files and finds nothing, and names a
-  planted import of an undeclared package. import-linter with `acyclic_siblings`
+  planted import of an undeclared package. Once a module imports another one of the
+  package, `deptry .` reports it as DEP003 on `receipts`, and `deptry src` does not. import-linter with `acyclic_siblings`
   analyses 2 files and keeps the contract, and breaks on a planted cycle.
   `pip-audit` finds nothing.
 - Once a check is installed, its command passes on the clean repo, and fails and names

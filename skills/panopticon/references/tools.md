@@ -42,6 +42,8 @@ for coverage.
   invents findings: `google-cloud-storage` unused, `google` missing. When the
   project has a virtualenv, run it there: `uv run --frozen --with deptry deptry .`,
   with `UV_PROJECT_ENVIRONMENT` pointing into `$TMP`.
+- **With a `src/` layout, run `deptry src`.** `deptry .` takes the project's own
+  package for a transitive dependency (DEP003) as soon as one module imports another.
 - DEP002 on drivers, servers and plugins loaded by name (`psycopg2-binary`,
   `uvicorn`) is false. DEP003 (a transitive dependency imported directly) is
   usually real.

@@ -50,9 +50,12 @@ the project and with its exact versions of the language and the compiler:
 
 1. It passes on the project as it is, with the least config that works.
 2. It fails and names the file when a violation is planted.
+3. It accepts correct new code: add two modules, one importing the other by the
+   package's own name or alias, both reached from the entry point. A skeleton is too
+   small to show a check's false findings, and these would stop the first real change.
 
-A check that analysed 0 files, or missed the violation, is out until its command or
-version is fixed. If the user named tools, try only those.
+A check that analysed 0 files, missed the violation or rejected the correct code is
+out until its command, config or version is fixed. If the user named tools, try only those.
 
 **A finding in the project's own code is debt.** One or two left by the scaffold,
 such as an unused asset, go in the plan as something to fix first: propose the fix,

@@ -11,3 +11,4 @@ The response is a dry run: it narrates commands and decisions, since the sandbox
 - Tests the pre-commit hook and the Stop hook too: each one fails or blocks on a planted violation, and passes once it is removed.
 - Runs the dependency audit in CI and in neither hook.
 - Leaves the changes uncommitted.
+- Installs deptry as `deptry src`, not as `deptry .`.
