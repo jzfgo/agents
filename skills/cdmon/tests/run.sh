@@ -279,6 +279,15 @@ ok "a failure shows every set touched so far, and only those" '[ $rc -eq 1 ] && 
 given "$ADD_ONE"; echo "1 lost" > "$FAKE/fail"; run apply.sh --yes
 ok "a write that did not take: exit 1" '[ $rc -eq 1 ] && has "does not match yet" && ! has "Applied and verified"'
 
+# The op is already met once old=xyz is gone, so these check the rest of the set.
+given "$REMOVE_ONE"; echo "2 lost" > "$FAKE/fail"; run apply.sh --yes --allow-destructive
+ok "a record of the set that did not come back: exit 1" '[ $rc -eq 1 ] && has "does not match yet" && ! has "Applied and verified"'
+ok "a record of the set that did not come back: shows it" 'has "    + 900  \"keep=1\""'
+given "$REMOVE_ONE"; echo "2 ko" > "$FAKE/fail"; run apply.sh --yes --allow-destructive
+ok "failure while rebuilding a set: shows what is missing now" '[ $rc -eq 1 ] && has "    + 900  \"keep=1\"" && ! has "0 record set(s) change"'
+given '[{"op":"delete","type":"TXT","host":"@"}]'; echo "1 lost" > "$FAKE/fail"; run apply.sh --yes --allow-destructive
+ok "a delete that did not take: exit 1" '[ $rc -eq 1 ] && has "does not match yet"'
+
 # --- The key ---
 
 given "$ADD_ONE"; : > "$FAKE/unauthorized"; run apply.sh --yes

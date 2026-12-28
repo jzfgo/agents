@@ -6,8 +6,8 @@
 #   apply.sh DOMAIN CHANGES.json --yes --allow-destructive
 #                                                        also edit / delete / replace
 # Before writing, the current zone is saved to $CDMON_BACKUP_DIR
-# (default ~/.cdmon/backups). After writing, the plan is recomputed against the
-# live zone and must come back empty.
+# (default ~/.cdmon/backups). After writing, every record set the plan touched
+# must match its final state in the plan, records that were only rebuilt included.
 # Exit: 0 applied and verified, 1 API/verify failure, 2 plan errors,
 #       3 dry run, 4 destructive change without --allow-destructive.
 # Example: ./apply.sh example.com changes.json --yes
@@ -55,6 +55,14 @@ if ! jq -e --argjson cur "$current" '. == $cur' "$backup" >/dev/null 2>&1; then
 fi
 echo "Backup of the current zone (verified, $(jq length "$backup") records): $backup"
 
+# What the touched sets must hold at the end. Re-planning the original ops would
+# not do: a "remove" is already met when the rest of its set went missing too.
+target="$(mktemp)"
+trap 'rm -f "$target"' EXIT
+jq -c '[.rrsets[] | select(.strategy != "noop")
+        | if (.final | length) == 0 then {op: "delete", type, host}
+          else {op: "set", type, host, records: .final} end]' <<<"$plan" >"$target"
+
 steps="$(jq -c -f "$CDMON_LIB_DIR/steps.jq" <<<"$plan")"
 
 total="$(jq length <<<"$steps")"
@@ -76,7 +84,7 @@ while [ "$i" -lt "$total" ]; do
     echo "Full backup: $backup. Restore them with an add-op changes file; do not retry blindly." >&2
     echo "Live zone vs. the intended result now:" >&2
     if live="$(cdmon_records "$domain")"; then
-      cdmon_plan "$domain" "$live" "$changes" | cdmon_render >&2 || true
+      cdmon_plan "$domain" "$live" "$target" | cdmon_render >&2 || true
     fi
     exit 1
   fi
@@ -84,7 +92,7 @@ while [ "$i" -lt "$total" ]; do
 done
 
 live="$(cdmon_records "$domain")" || cdmon_die "applied, but the zone could not be re-read to verify it"
-after="$(cdmon_plan "$domain" "$live" "$changes")"
+after="$(cdmon_plan "$domain" "$live" "$target")"
 if jq -e '.summary.changed == 0' >/dev/null <<<"$after"; then
   echo "Applied and verified: the live zone matches the plan."
 else

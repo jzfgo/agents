@@ -114,7 +114,7 @@ scripts/records.sh example.com --json    # for further processing
    only after the approval in step 4. It re-reads the live zone, re-plans (so a
    stale diff cannot be applied), saves a backup of the zone to `~/.cdmon/backups/`
    and refuses to write unless it reads back identical, runs the calls, and then
-   verifies that re-planning against the live zone comes back empty. Before a
+   verifies that every set it touched holds what the plan said. Before a
    `replace` at `@` or any other set with several records, confirm the
    "Backup … (verified)" line appeared and report its path. If it stops
    part-way, it prints the affected set as it was before the run: show that to
