@@ -117,7 +117,8 @@ on noscope; o=$(inst claude --github 2>&1); rc=$?; off noscope; ok "scope warnin
 on fail; o=$(inst claude --github 2>&1); off fail; ok "gh failure shown" 'echo "$o" | grep -q "HTTP 500"'
 echo mystery > $FAKE/plan; o=$(inst claude --github 2>&1); ok "unknown plan warned" 'echo "$o" | grep -q "unknown GitHub plan"'
 # gh often sits in /usr/bin beside the tools the installer needs: link everything but gh.
-mkdir $T/nogh; ln -s /usr/bin/* /bin/* $T/nogh 2>/dev/null; rm -f $T/nogh/gh
+# jq may live elsewhere (Homebrew), so link the one in use.
+mkdir $T/nogh; ln -s /usr/bin/* /bin/* $T/nogh 2>/dev/null; rm -f $T/nogh/gh; ln -sf "$(command -v jq)" $T/nogh/jq
 o=$(PATH=$T/nogh inst claude --github 2>&1); rc=$?; ok "no gh warning" '[ $rc -eq 0 ] && echo "$o" | grep -q "gh is not installed"'
 finish installer
 fi
