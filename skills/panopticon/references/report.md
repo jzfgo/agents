@@ -52,7 +52,9 @@ full SHA. Older audits give a short one, so there the full clone decides.
   --quiet <old> <new> --` is clean for the module, everything it imports from the
   repo, directly or not, every test file that reaches it (not only its own: a
   weaker integration test lets mutants survive too), what those tests import, the
-  test config and the lockfile. Say which ones you skipped. In doubt, measure it.
+  test config with the files it loads, and the lockfile. Look for imports and tests
+  in both commits: a deleted test is not in the current one. Say which ones you
+  skipped. In doubt, measure it.
 - A module or folder that no longer exists was removed, not improved. Say so.
 
 ## 3. Agree on the cost
