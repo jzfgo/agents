@@ -196,3 +196,35 @@ production from development dependencies. It sends package names to the registry
 
 - Zero with no type checker running says nothing.
 - Suppressions that name their rule, one by one, are discipline, not debt.
+
+## Input for `drift.py`
+
+For report mode. Run each tool from the same folder in both clones.
+
+| Tool | Kind | Input |
+| --- | --- | --- |
+| Stryker | `stryker` | `reports/mutation/mutation.json`, with `json` in `reporters` |
+| jscpd | `jscpd` | `jscpd-report.json` |
+| Complexity against coverage | `crap` | What `crap.py` prints, saved to a file |
+| mutmut, type-coverage, others | `lines` | One `file<TAB>finding` per line, with no line numbers and no absolute paths |
+
+type-coverage prints absolute paths, which differ between clones, and positions,
+which move:
+
+    type-coverage -p <tsconfig> --detail | awk -v d="$PWD/" '
+      index($0, d) == 1 && match($0, /:[0-9]+:[0-9]+: /) {
+        print substr($0, length(d) + 1, RSTART - length(d) - 1) "\t" substr($0, RSTART + RLENGTH) }'
+
+mutmut numbers its mutants, and the numbers move when a function changes, so
+compare their diffs. Checked with 3.10, where `$M` is the `mutmut` command:
+
+    $M results | sed -nE 's/^ *(.*): (survived|no tests)$/\1/p' | while read -r m; do
+      $M show "$m" </dev/null | awk -v f="${m##*.}" '
+        BEGIN { sub(/__mutmut_[0-9]+$/, "", f) }
+        /^\+\+\+ / { path = $2; next }  /^--- / { next }
+        /^[-+]/ { change = change " " $0 }
+        END { gsub(/[ \t]+/, " ", change); print path "\t" f ":" change }'
+    done
+
+An empty list is valid input for `lines`, so check first that the tool ran: the
+scope check, and for mutmut the total of mutants in its last line.
