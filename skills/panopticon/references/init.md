@@ -96,9 +96,11 @@ say where each check runs:
   workflow, say that every gate can then be skipped.
 - **Git hook**: extend the hook manager the repo has. With none, propose lefthook
   as a dev dependency, and say that `lefthook install` writes to `.git/hooks`. The npm
-  package runs it by itself when dependencies are installed, unless the package
-  manager blocks install scripts, as pnpm does by default. The Python package never
-  does: each clone has to run it (`uv run lefthook install`).
+  package runs it by itself when dependencies are installed. pnpm blocks that script,
+  and `pnpm install` then fails in version 12, in CI too: put `lefthook: true`
+  under `allowBuilds` in `pnpm-workspace.yaml`, and name that file in the plan. The
+  Python package has no such script: run `uv run lefthook install` here, and say that
+  each clone has to run it too, as with any manager that blocks the script.
 - **Stop hook**: only for the agents the repo is set up for or the user names. If git
   ignores the agent's folder, say that the hook will not reach other checkouts.
 
@@ -126,9 +128,9 @@ everything else that is there:
 
 It does nothing in a clean tree, and sends the agent back only once, so it cannot
 loop. It runs from the git root: for a project in a subfolder, use a command that
-works from there, such as `npm --prefix app run lint`. Give it one call to the
-project's runner, never a compound command: after `&&`, `;` or `|`, the rest would
-run outside the hook.
+works from there, such as `npm --prefix app run lint`. Give the Stop hook one
+call to the project's runner, never a compound command: after `&&`, `;` or `|`, the
+rest would run outside the hook.
 
 For another agent, read its documentation on hooks first. If it has no event for the
 end of a turn, say so and leave it to the git hook and CI.
