@@ -119,7 +119,9 @@ scripts/records.sh example.com --json    # for further processing
    "Backup … (verified)" line appeared and report its path. If it stops
    part-way, it prints the affected set as it was before the run: show that to
    the user, offer an `add`-op changes file to restore the missing records, and
-   do not retry blindly.
+   do not retry blindly. If every call succeeds but it ends with "does not
+   match yet", the change is not done either: show the user the differences it
+   prints, offer a changes file that fixes them, and wait for their answer.
 6. **Check propagation** for each changed name (below).
 
 Never pass `--yes` to `apply.sh` in the same turn you first show the diff.
