@@ -69,7 +69,8 @@ while [ "$i" -lt "$total" ]; do
     echo "Steps not run:" >&2
     jq -r ".[$((i + 1)):][] | \"  \" + .label" <<<"$steps" >&2
     echo "The zone may be half-changed. Records of the affected set before this run:" >&2
-    jq -r --argjson s "$step" '.[] | select(.type == $s.data.type and .host == ($s.data.host // $s.data.current.host))
+    jq -r --argjson s "$step" '.[] | select(.type == ($s.data.type // $s.data.current.type)
+        and .host == ($s.data.host // $s.data.current.host))
       | "  \(.type) \(.host) \(.ttl) \(.priority // "") \(.value)"' "$backup" >&2
     echo "Full backup: $backup. Restore them with an add-op changes file; do not retry blindly." >&2
     echo "Live zone vs. the intended result now:" >&2

@@ -170,6 +170,21 @@ ok "set with the same A twice is one A" '[ $rc -eq 0 ] && [ "$(endpoints)" = cre
 given '[{"op":"set","type":"TXT","host":"_dmarc","records":[{"value":"v=DMARC1; p=none"},{"value":"v=DMARC1; p=none","ttl":300}]}]'; run apply.sh --yes --allow-destructive
 ok "a repeated value takes the TTL that was given" '[ $rc -eq 0 ] && [ "$(endpoints)" = edit ] && zone_is "map(if .host == \"_dmarc\" then .ttl = \"300\" else . end)"'
 
+given '[{"op":"upsert","type":"TXT","host":"@","match":"^absent=","value":"absent=1"}]'; run apply.sh --yes
+ok "upsert with no match just adds" '[ $rc -eq 0 ] && [ "$(endpoints)" = create ] && zone_is ". + [{type: \"TXT\", host: \"@\", ttl: \"900\", value: \"absent=1\"}]"'
+
+given '[{"op":"add","type":"CNAME","host":"www","value":"example.com","ttl":300}]'; run apply.sh --yes --allow-destructive
+ok "a TTL change changes only the TTL" '[ $rc -eq 0 ] && [ "$(endpoints)" = edit ] && zone_is "map(if .host == \"www\" then .ttl = \"300\" else . end)"'
+
+# Ops on the same set are folded in order into one change.
+given '[{"op":"delete","type":"A","host":"@"},{"op":"add","type":"A","host":"@","value":"192.0.2.9"}]'; run apply.sh --yes --allow-destructive
+ok "delete then add is one edit" '[ $rc -eq 0 ] && [ "$(endpoints)" = edit ] && zone_is "map(if .value == \"192.0.2.1\" then .value = \"192.0.2.9\" else . end)"'
+given '[{"op":"add","type":"TXT","host":"@","value":"new=1"},{"op":"remove","type":"TXT","host":"@","value":"new=1"}]'; run apply.sh --yes
+ok "add then remove cancel out" '[ $rc -eq 0 ] && has "Nothing to do." && untouched'
+
+given '[{"op":"remove","type":"TXT","host":"@","value":"old=xyz"},{"op":"delete","type":"CNAME","host":"www"},{"op":"add","type":"A","host":"www","value":"192.0.2.9"}]'; run apply.sh --yes --allow-destructive
+ok "several sets in one run" '[ $rc -eq 0 ] && has "Applied and verified" && zone_is "map(select(.value != \"old=xyz\" and .host != \"www\")) + [{type: \"A\", host: \"www\", ttl: \"900\", value: \"192.0.2.9\"}]"'
+
 # --- Plans that must be refused ---
 
 # refused NAME OPS MESSAGE: exit 2 from both scripts and no write, even with every flag.
@@ -219,7 +234,7 @@ given "$REMOVE_ONE"; run apply.sh --yes --allow-destructive
 backup=$(ls "$CDMON_BACKUP_DIR"/*.json)
 ok "the backup exists before the first write" '[ "$(writes)" -gt 0 ] && [ ! -e "$FAKE/nobackup" ]'
 ok "the backup is the zone as it was" '[ "$(jq "map(.ttl |= tostring | .priority |= (if . then tostring else . end))" "$backup" | canon)" = "$(canon <<< "$BASE")" ]'
-ok "the backup is private" '[ -z "$(find "$CDMON_BACKUP_DIR" -perm /077)" ]'
+ok "the backup is private" '[ "$(find "$CDMON_BACKUP_DIR" -type f -perm 600)" = "$backup" ] && [ -n "$(find "$CDMON_BACKUP_DIR" -type d -perm 700)" ]'
 ok "the backup path is shown" 'has "$backup"'
 
 given "$ADD_ONE"; : > "$CDMON_BACKUP_DIR"; run apply.sh --yes
@@ -240,6 +255,11 @@ for kind in ko net; do
   ok "$kind at step 2: shows the lost records" 'has "  TXT @ 900  keep=1"'
   ok "$kind at step 2: does not claim success" '! has "Applied"'
 done
+
+given "$SET_THREE"; echo "1 ko" > "$FAKE/fail"; run apply.sh --yes --allow-destructive
+ok "failure at step 1: exit 1 and the zone is intact" '[ $rc -eq 1 ] && [ "$(endpoints)" = edit ] && zone_is .'
+ok "failure at step 1: lists both steps not run" 'has "  create TXT @ two=2" && has "  create TXT @ three=3"'
+ok "failure at step 1: shows the set as it was" 'has "  TXT @ 300  v=spf1 -all" && has "  TXT @ 900  old=xyz" && has "  TXT @ 900  keep=1"'
 
 given "$ADD_ONE"; echo "1 lost" > "$FAKE/fail"; run apply.sh --yes
 ok "a write that did not take: exit 1" '[ $rc -eq 1 ] && has "does not match yet" && ! has "Applied and verified"'
