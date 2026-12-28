@@ -50,7 +50,8 @@ start an extraction on your own:
 > There's no voice profile yet, so I can't write in your voice. Run
 > `/write-like-me init` and I'll build one from a corpus of your own writing —
 > it's an interactive session and takes a while. If you already have a profile,
-> attach its files here, starting with `VOICE.md`.
+> attach its files here, starting with `VOICE.md`, or open the chat inside the
+> project where you keep them.
 
 That is the whole response. `init` is long and expensive, and starting one the
 user didn't ask for is worse than answering nothing.
@@ -165,6 +166,35 @@ closing: does it summarise? Rewrite it. Count the triads.
 Sweep 2 has a direction, and it is not the same for everyone. `VOICE.md` records
 which way this author's corrections pull. Follow it rather than assuming the
 usual one.
+
+## After delivering: keep the profile for next time
+
+An attached profile lasts only as long as its conversation, and so does one that
+`init` or `update` wrote to a temporary disk. When that is the only copy you can
+see, say so and offer a permanent place. Do it once per conversation, after the
+work is delivered, in a few lines. Skip it when the profile came from a project's
+files or from a folder on the user's own computer.
+
+- **On the user's own computer:** offer to copy the files to `~/.write-like-me/`.
+- **Anywhere else:** suggest a project that holds only the profile. Every chat
+  opened inside it can then read the files.
+
+If you have a tool that creates projects or adds files to one, offer to do it
+yourself, name the files, and wait for a yes. Never replace a file that is already
+there without asking. If you have no such tool, don't imply that you do: give the
+user the files, if they don't have them already, and these steps:
+
+1. In Claude, open **Projects** and select **New project**. If you see a **Project
+   coordinator** switch, turn it off, so that the project holds ordinary chats.
+2. Add the profile's files to the project's files with **+**: `VOICE.md`,
+   `GROUNDING.md` and `VOICE_PROFILE.md`, plus those in `regression/` if there are
+   any.
+3. Start the next chats inside that project.
+
+In another app, name its equivalent if you know it. Recommend a private project,
+because the profile quotes the author's writing. Say that copies don't sync: after
+an `update`, the changed files have to be replaced there too. Never say the profile
+is saved until it is.
 
 ## Reference material
 

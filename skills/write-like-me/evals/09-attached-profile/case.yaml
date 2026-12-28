@@ -8,4 +8,4 @@ execution:
   timeout_seconds: 180
   allowed_tools: [Read, Glob, Grep, Skill]
   prompt: |
-    te adjunto mi perfil de voz en uploads/VOICE.md. escríbeme el correo para avisar al cliente de que el despliegue se retrasa hasta el jueves
+    estoy en el chat de la web de Claude y te adjunto mi perfil de voz, está en uploads/VOICE.md. escríbeme el correo para avisar al cliente de que el despliegue se retrasa hasta el jueves

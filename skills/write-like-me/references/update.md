@@ -83,4 +83,6 @@ If the profile came from attachments or project files, or the disk won't outlast
 the session, the edit is lost unless you hand it back. Deliver every file you
 changed, complete, and tell the author to replace their copy with it. Create the
 regression suite or `VOICE_PROFILE.md` if they didn't attach it, and say that you
-did, so they merge it with theirs instead of overwriting it.
+did, so they merge it with theirs instead of overwriting it. If their copy is in a
+project, that is the one to replace; if it was only attached, follow "After
+delivering: keep the profile for next time" in `SKILL.md`.

@@ -482,8 +482,8 @@ finish by giving them the profile to download:
 - Deliver the complete profile, `regression/` included, as one zip named
   `write-like-me-profile.zip`. If you can't make a zip, deliver each file. With no
   file tools at all, print each file in its own code block under its name.
-- Say how to use it next time: attach the files to a new conversation, add them
-  to a project's files, or unzip them into `~/.write-like-me/` on a computer.
+- Offer to keep it in a project, following "After delivering: keep the profile for
+  next time" in `SKILL.md`. On a computer, it goes unzipped in `~/.write-like-me/`.
 - Say that the profile holds quotations from their writing and facts about them,
   so it is private.
 

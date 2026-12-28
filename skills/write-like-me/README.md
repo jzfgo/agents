@@ -29,8 +29,17 @@ If you already have a profile, the skill looks for it in this order:
 2. `~/.write-like-me/` (on Windows, `C:\Users\<user>\.write-like-me\`)
 3. Files you attach to the conversation or keep in a project's files
 
-In a chat, the disk lasts only for that session. Download the profile when `init`
-hands it to you, and attach it, or add it to a project, the next time.
+In a chat, the disk lasts only for that session, so the profile needs a permanent
+place. The simplest one is a private project just for it:
+
+1. In Claude, create a project. If you see a **Project coordinator** switch, turn
+   it off.
+2. Add `VOICE.md`, `GROUNDING.md` and `VOICE_PROFILE.md` to the project's files.
+3. Start your chats inside that project.
+
+The skill reminds you of this when your profile is only attached, and offers to
+add the files itself where Claude has a tool for it. Copies don't sync: after a
+correction, replace the changed files in the project.
 
 ## Examples
 
