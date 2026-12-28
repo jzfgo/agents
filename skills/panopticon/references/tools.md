@@ -17,12 +17,15 @@ for coverage.
 - Contracts: `layers` for a layered package, `independence` for siblings that
   must not import each other. Read the order off the graph
   (`git grep -hE '^\s*(from|import) <pkg>'`, grouped by package) before writing it.
+  `acyclic_siblings`, with `ancestors = <pkg>`, forbids cycles and nothing else.
 
 ### vulture
 
     uvx vulture <package> <every other tree that calls it>
 
 - No file count: plant an unused function in a copy to prove it can fail.
+- It takes an entry point named only in `pyproject.toml` (`[project.scripts]`) for
+  dead code, so it fails on a project just made with `uv init`.
 - Scan callers together (migrations, scripts): otherwise what they call looks dead.
 - FastAPI, Pydantic, SQLModel, Django and similar reference code by decorator or
   field name, so most findings are false, at 100% confidence too. On CarroQueSí
@@ -39,6 +42,8 @@ for coverage.
   invents findings: `google-cloud-storage` unused, `google` missing. When the
   project has a virtualenv, run it there: `uv run --frozen --with deptry deptry .`,
   with `UV_PROJECT_ENVIRONMENT` pointing into `$TMP`.
+- **With a `src/` layout, run `deptry src`.** `deptry .` takes the project's own
+  package for a transitive dependency (DEP003) as soon as one module imports another.
 - DEP002 on drivers, servers and plugins loaded by name (`psycopg2-binary`,
   `uvicorn`) is false. DEP003 (a transitive dependency imported directly) is
   usually real.
@@ -104,13 +109,19 @@ missing, install it in a disposable clone, not in the user's checkout.
 - To let a boundary accept `import type` and forbid the rest, add
   `dependencyTypesNot: ["type-only"]` to the rule's `to`. It needs
   `tsPreCompilationDeps: true`, which is what makes type imports visible.
-- Version 18 refuses to start on some Node releases; 17 accepts them.
+- **On TypeScript 7 use version 18: 17 reads 0 modules there and exits 0**, even
+  with a cycle. Up to TypeScript 6, 17 works. Version 18 runs on Node 22, 24 and 26
+  or later, and refuses the rest.
+- When cycles are the only rule, a linter the project already has may be enough:
+  oxlint has `import/no-cycle`, with `"import"` added to `plugins`. Listing
+  `plugins` replaces the default ones, so keep those that were on.
 
 ### knip
 
     "$TMP/js/node_modules/.bin/knip" --no-progress --config "$TMP/knip.json"
 
-- Major 5. No file count. It fails loudly rather than silently: a source file or a
+- Major 5 up to TypeScript 6, and major 6 on TypeScript 7, where 5 does not
+  install. No file count. It fails loudly rather than silently: a source file or a
   framework package reported as unused means a missing entry point.
 - Usual causes: service workers and config files loaded by a plugin (add to
   `entry`), packages imported only from CSS (`ignoreDependencies`), generated

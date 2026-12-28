@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests for scope-check.py, crap.py and drift.py. Run by hand; no CI runs them.
+# Tests for scope-check.py, crap.py, drift.py and stop-hook.sh. Run by hand; no CI runs them.
 # Needs git and python3. Works in a temporary folder. Exits 1 if any check fails.
 
 K=$(cd "$(dirname "$0")/.." && pwd) || exit 1
@@ -176,4 +176,42 @@ printf 'm.py\tf: x -> y\n' > l1; printf 'm.py\tf: x -> y\nm.py\tf: x -> y\n' > l
 check "drift: repeated line is new"          0 "new=1 gone=0 worse=0 changed=0 same=1"   drift lines l1 l2
 check "drift: empty list is a valid one"     0 "new=0 gone=1 worse=0 changed=0 same=0"   drift lines l1 l0
 check "drift: line without a tab"            2 "lbad"                  drift lines l1 lbad
+
+# stop-hook.sh: `ran` exists only if the command was run
+mkdir hook && cd hook && git init -q . && git config user.email t@t && git config user.name t
+mkdir sub && echo a > sub/f && git add . && git commit -qm x || exit 1
+hook() { # Stop event on stdin, command...
+  local in=$1; shift
+  rm -f "$T/ran"; printf '%s' "$in" | "$K/scripts/stop-hook.sh" "$@"
+}
+quiet() { # like hook, and fails with 9 if it printed anything
+  local out rc; out=$(hook "$@" 2>&1); rc=$?
+  [ -z "$out" ] || { echo "printed: $out"; return 9; }; return $rc
+}
+not_run() { quiet "$@" || return; [ ! -e "$T/ran" ] || { echo "the command ran"; return 8; }; }
+streams() { # shows which stream each line went to
+  hook "$@" 2>"$T/err" >"$T/out"; local rc=$?
+  sed 's/^/out:/' "$T/out"; sed 's/^/err:/' "$T/err"; return $rc
+}
+idle='{"stop_hook_active":false}'
+fails() { printf '#!/bin/sh\ntouch "%s/ran"\n%s\nexit 1\n' "$T" "$1" > "$T/fails"; chmod +x "$T/fails"; }
+fails 'echo "bad import"'
+check "hook: no command"                     1 "usage"                 hook "$idle"
+check "hook: nothing changed"                0 ""                      not_run "$idle" "$T/fails"
+echo new > sub/untracked
+check "hook: an untracked file is a change"  2 "err:bad import"        streams "$idle" "$T/fails"
+check "hook: something on stdout too"        2 "out:The checks failed"                  streams "$idle" "$T/fails"
+check "hook: already sent back once"         0 ""                      not_run '{"stop_hook_active": true}' "$T/fails"
+check "hook: field quoted in a message"      2 "bad import" \
+  hook '{"stop_hook_active":false,"last_assistant_message":"say \"stop_hook_active\": true"}' "$T/fails"
+check "hook: passes in silence"              0 ""                      quiet "$idle" echo fine
+check "hook: arguments with spaces"          2 "err:a b|c"             streams "$idle" sh -c 'echo "$1|$2"; exit 1' x "a b" c
+fails 'echo "x.ts: No such file" >&2'
+check "hook: not mistaken for a missing script" 2 "out:The checks failed"               streams "$idle" "$T/fails"
+long() { streams "$idle" sh -c 'seq 1 200; exit 1' | grep -c '^err:[0-9]'; }
+check "hook: only the last 60 lines"         0 "60"                    long
+check "hook: spares work that is not the agent's" 2 "leave it and tell the user" hook "$idle" "$T/fails"
+from_sub() { (cd sub && hook "$idle" sh -c 'ls; exit 1'); }
+check "hook: runs from the git root"         2 "sub"                   from_sub
+cd "$T" || exit 1
 exit $rc

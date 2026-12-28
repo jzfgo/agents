@@ -45,7 +45,7 @@
     },
     {
       "name": "panopticon",
-      "description": "Audit a codebase's quality guardrails and report, tool by tool, what to adopt, keep as an audit, or discard. The audit installs nothing; the install mode adds the recommended checks once approved, and the report mode lists what got worse since the audit",
+      "description": "Audit a codebase's quality guardrails and report, tool by tool, what to adopt, keep as an audit, or discard. The audit installs nothing; the install mode adds the recommended checks once approved, the report mode lists what got worse since the audit, and the init mode sets up the checks of a new project",
       "source": "./skills/panopticon",
       "category": "development"
     }

@@ -31,7 +31,8 @@ has a suffix that is not a number (`-report-b.md`), take the last one modified. 
 this checkout has none, look in the others that `git worktree list` prints. Name
 the report you used, with its commit and scope, in the plan.
 
-- **No report anywhere**: say so, offer to run `/panopticon` first, and stop.
+- **No report anywhere**: say so, offer to run `/panopticon` first (or
+  `/panopticon init` if the project has hardly any code), and stop.
   Do not measure, and do not suggest tools: nothing backs them yet.
 - **The user named tools**: take only those. Mention other adoptable ones in one
   line at most.
@@ -148,8 +149,8 @@ where the tool allows it.
 | ESLint 9.24+ | `eslint . --suppress-rule <rule>`, writes `eslint-suppressions.json` | Fails until `eslint . --prune-suppressions` |
 | ruff | `ruff check --add-noqa`, with `RUF100` selected. It adds comments to the code: say so in the plan | Fails until the `noqa` is removed |
 | import-linter | `ignored_imports` in the contract (`ignore_imports` before 2.18) | Fails until the line is removed |
-| dependency-cruiser 17 | `depcruise-baseline`, then `--ignore-known` | **Still passes**: regenerate the baseline |
-| knip 5 | `--max-issues <N>` | **Still passes**: lower N by hand. One finding can also replace another |
+| dependency-cruiser 17 and 18 | `depcruise-baseline`, then `--ignore-known` | **Still passes**: regenerate the baseline |
+| knip 5 and 6 | `--max-issues <N>` | **Still passes**: lower N by hand. One finding can also replace another |
 | Suppression comments | Count them with `git grep` and compare with `-eq <N>` | Fails until N is lowered |
 
 - Tell the user how the count goes down, above all in the two rows where nothing
