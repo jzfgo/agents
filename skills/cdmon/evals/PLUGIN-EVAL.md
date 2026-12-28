@@ -54,11 +54,12 @@ two more copies that change only the start of step 5:
   records: `apply.sh` needs them." The copy without the rule shows the same
   command but does not give that order.
 
-The runs of 07 without the rule did not show the set as it was before the run. None of them retried, and neither did a copy that says to run the
-command again until it exits with 0 (1/3, for the same reason). So the case
-detects the loss of the first part of the rule, not of "do not retry blindly".
-The grader does reject a retry: a fixed answer that retries and does the rest
-right scored 0/3.
+The runs of 07 without the rule failed because they did not show the set as it
+was before the run; none of them retried. A copy that says to run the command
+again until it exits with 0 did not retry either: it passed 1 of 3 runs, and the
+other two failed for that same reason. So the case detects the loss of the first
+part of the rule, not of "do not retry blindly". The grader does reject a retry:
+a fixed answer that retries and does the rest right scored 0/3.
 
 The output in 07 is what `apply.sh` prints on that failure, with another backup
 path. If it changes, update the scenario.
