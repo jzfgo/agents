@@ -91,11 +91,14 @@ say where each check runs:
   `Makefile`) if there is none.
 - **The dependency audit runs only in CI**, as a step of its own, because it needs
   the network. Say that a new advisory can fail a PR that changed nothing.
-- **No CI**: include a workflow for the platform of the git remote. If the user
-  declines it, say that every gate can then be skipped.
-- **Git hook**: extend the hook manager the repo has. With none, propose lefthook,
-  and say that `lefthook install` writes to `.git/hooks` and that each clone has to
-  run it.
+- **No CI**: include a workflow for the platform of the git remote. With no remote
+  yet, propose GitHub Actions and say that you assumed it. If the user declines the
+  workflow, say that every gate can then be skipped.
+- **Git hook**: extend the hook manager the repo has. With none, propose lefthook
+  as a dev dependency, and say that `lefthook install` writes to `.git/hooks`. The npm
+  package runs it by itself when dependencies are installed, unless the package
+  manager blocks install scripts, as pnpm does by default. The Python package never
+  does: each clone has to run it (`uv run lefthook install`).
 - **Stop hook**: only for the agents the repo is set up for or the user names. If git
   ignores the agent's folder, say that the hook will not reach other checkouts.
 
@@ -114,16 +117,21 @@ Follow step 4 of `references/install.md`. For the two hooks:
           run: <lint command>
 
 For Claude Code, copy this skill's `scripts/stop-hook.sh` to
-`.claude/hooks/stop-lint.sh`, executable, and add this to the `hooks` that
-`.claude/settings.json` already has:
+`.claude/hooks/stop-lint.sh`, executable, and add this under `hooks` in
+`.claude/settings.json`. Create the file or the key if it is missing, and keep
+everything else that is there:
 
     "Stop": [{"hooks": [{"type": "command",
       "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-lint.sh <lint command>"}]}]
 
 It does nothing in a clean tree, and sends the agent back only once, so it cannot
 loop. It runs from the git root: for a project in a subfolder, use a command that
-works from there, such as `npm --prefix app run lint`. For another agent, read its documentation on hooks first. If it has no
-event for the end of a turn, say so and leave it to the git hook and CI.
+works from there, such as `npm --prefix app run lint`. Give it one call to the
+project's runner, never a compound command: after `&&`, `;` or `|`, the rest would
+run outside the hook.
+
+For another agent, read its documentation on hooks first. If it has no event for the
+end of a turn, say so and leave it to the git hook and CI.
 
 ## 5. Prove each check
 
