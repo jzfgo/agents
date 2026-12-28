@@ -29,6 +29,10 @@ whether git ignores their folders.
 
 - **No manifest**: there is nothing to protect yet. Say what the user has to create
   first, name a scaffolding command or two as examples, and stop. Offer no checks.
+- **No git repository, or no first commit**: the hooks need one, and without it
+  nobody can see what you changed. Ask the user to run `git init` and commit the
+  scaffold, and stop before changing anything, even with a plan approved in advance.
+  You can show the plan, with this as its first point.
 - **The project is not new**: go on to step 2 only if there is little code. With
   months of history or dozens of source files, say so and send the user to
   `/panopticon`, which measures the debt, unless they answer that the code is clean.
@@ -38,11 +42,16 @@ whether git ignores their folders.
 | Question | Python | JS / TS |
 | --- | --- | --- |
 | Style and common errors | The project's linter, or ruff | The project's linter, or oxlint |
-| Types | The project's type checker | `tsc`, if the build does not run it |
+| Types | The project's type checker | `tsc` |
 | Unused code and dependencies | deptry | knip |
 | No import cycles | import-linter, `acyclic_siblings` | The linter's rule, else dependency-cruiser |
 | Boundaries the user declares | import-linter | dependency-cruiser |
 | Known vulnerabilities (only in CI) | pip-audit | `npm audit` / `pnpm audit` |
+
+A script that no gate calls checks nothing: when only `build` runs `tsc`, put `tsc`
+in the lint command too. If the root `tsconfig.json` has `"files": []` and
+`references`, as Vite makes it, use `tsc -b`: `tsc --noEmit` reads 0 files there
+and passes.
 
 A check enters only if it takes seconds, answers yes or no, suits the stack
 according to `references/tools.md`, and passes this trial in `$TMP`, on a copy of
@@ -75,7 +84,7 @@ say where each check runs:
 | --- | --- |
 | CI | The lint command, the tests if there are any, and the dependency audit. This is the real gate |
 | Git hook | The lint command, before a commit |
-| Agent Stop hook | The lint command, when files have changed |
+| Agent Stop hook | The lint command, when there are uncommitted changes |
 
 - **One lint command holds every static check**, and the three places call that same
   command. Create it in the project's own runner (`package.json`, `justfile`,
@@ -111,8 +120,9 @@ For Claude Code, copy this skill's `scripts/stop-hook.sh` to
     "Stop": [{"hooks": [{"type": "command",
       "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-lint.sh <lint command>"}]}]
 
-It does nothing when no file changed, and sends the agent back only once, so it
-cannot loop. For another agent, read its documentation on hooks first. If it has no
+It does nothing in a clean tree, and sends the agent back only once, so it cannot
+loop. It runs from the git root: for a project in a subfolder, use a command that
+works from there, such as `npm --prefix app run lint`. For another agent, read its documentation on hooks first. If it has no
 event for the end of a turn, say so and leave it to the git hook and CI.
 
 ## 5. Prove each check

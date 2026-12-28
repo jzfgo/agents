@@ -63,7 +63,7 @@ One lint command holds every static check. The rest call it.
 | --- | --- | --- |
 | CI | Lint, the tests if there are any, and the dependency audit. This is the real gate | The command it calls fails on each planted violation |
 | Git hook | The lint command, before a commit | The hook runner fails on the planted violation |
-| Agent Stop hook | The lint command, when files have changed | With a sample input it blocks, and passes once the violation is gone |
+| Agent Stop hook | The lint command, when there are uncommitted changes | With a sample input it blocks, and passes once the violation is gone |
 
 - **Git hook:** lefthook, unless the repo already has a hook manager. `lefthook
   install` writes to `.git/hooks`: the plan says so.

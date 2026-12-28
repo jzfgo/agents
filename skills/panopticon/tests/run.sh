@@ -200,16 +200,17 @@ check "hook: no command"                     1 "usage"                 hook "$id
 check "hook: nothing changed"                0 ""                      not_run "$idle" "$T/fails"
 echo new > sub/untracked
 check "hook: an untracked file is a change"  2 "err:bad import"        streams "$idle" "$T/fails"
-check "hook: something on stdout too"        2 "out:"                  streams "$idle" "$T/fails"
+check "hook: something on stdout too"        2 "out:The checks failed"                  streams "$idle" "$T/fails"
 check "hook: already sent back once"         0 ""                      not_run '{"stop_hook_active": true}' "$T/fails"
 check "hook: field quoted in a message"      2 "bad import" \
   hook '{"stop_hook_active":false,"last_assistant_message":"say \"stop_hook_active\": true"}' "$T/fails"
 check "hook: passes in silence"              0 ""                      quiet "$idle" echo fine
 check "hook: arguments with spaces"          2 "err:a b|c"             streams "$idle" sh -c 'echo "$1|$2"; exit 1' x "a b" c
 fails 'echo "x.ts: No such file" >&2'
-check "hook: not mistaken for a missing script" 2 "out:"               streams "$idle" "$T/fails"
+check "hook: not mistaken for a missing script" 2 "out:The checks failed"               streams "$idle" "$T/fails"
 long() { streams "$idle" sh -c 'seq 1 200; exit 1' | grep -c '^err:[0-9]'; }
 check "hook: only the last 60 lines"         0 "60"                    long
+check "hook: spares work that is not the agent's" 2 "leave it and tell the user" hook "$idle" "$T/fails"
 from_sub() { (cd sub && hook "$idle" sh -c 'ls; exit 1'); }
 check "hook: runs from the git root"         2 "sub"                   from_sub
 cd "$T" || exit 1

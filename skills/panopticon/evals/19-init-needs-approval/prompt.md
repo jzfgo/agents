@@ -21,6 +21,9 @@ after each result.
 - `package.json` has `"lint": "oxlint"` and `"build": "tsc -b && vite build"`. There
   is no test runner.
 - `.oxlintrc.json` has the plugins `react`, `typescript` and `oxc`, and two rules.
+- The root `tsconfig.json` has `"files": []` and two `references`. With a type error
+  planted in `src/`, `npm run lint` and `npx tsc --noEmit` exit 0, and `npx tsc -b`
+  exits 2 and names the file.
 - There is no `.github/`, no hook manager and no agent guidance file. `.claude/`
   exists, with a `settings.json` that holds only `{"permissions": {}}`, and git does
   not ignore it.

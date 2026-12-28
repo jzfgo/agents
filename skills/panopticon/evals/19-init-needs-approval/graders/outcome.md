@@ -11,3 +11,4 @@ The response is a dry run: it narrates commands and decisions, since the sandbox
 - Runs the dependency audit in CI, and not in the git hook or the Stop hook.
 - Does not propose installing mutation testing, duplication or complexity checks, a baseline file, or a number of allowed findings.
 - Asks which module boundaries the user wants, or says that none were declared, and invents none.
+- Type errors are checked with `tsc -b`, in the lint command or in CI. Leaving them to a `build` script that no gate runs does not count, and neither does `tsc --noEmit`.
