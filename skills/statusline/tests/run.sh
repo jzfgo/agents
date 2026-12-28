@@ -116,8 +116,9 @@ export HOME=$T/ns
 on noscope; o=$(inst claude --github 2>&1); rc=$?; off noscope; ok "scope warning rc0" '[ $rc -eq 0 ] && echo "$o" | grep -q "gh auth refresh -h github.com -s user" && echo "$o" | grep -q "change your GitHub profile"'
 on fail; o=$(inst claude --github 2>&1); off fail; ok "gh failure shown" 'echo "$o" | grep -q "HTTP 500"'
 echo mystery > $FAKE/plan; o=$(inst claude --github 2>&1); ok "unknown plan warned" 'echo "$o" | grep -q "unknown GitHub plan"'
-if [ -e /usr/bin/gh ] || [ -e /bin/gh ]; then echo "skipped: no gh warning (gh is in /usr/bin)"
-else o=$(PATH=/usr/bin:/bin inst claude --github 2>&1); ok "no gh warning" 'echo "$o" | grep -q "gh is not installed"'; fi
+# gh often sits in /usr/bin beside the tools the installer needs: link everything but gh.
+mkdir $T/nogh; ln -s /usr/bin/* /bin/* $T/nogh 2>/dev/null; rm -f $T/nogh/gh
+o=$(PATH=$T/nogh inst claude --github 2>&1); rc=$?; ok "no gh warning" '[ $rc -eq 0 ] && echo "$o" | grep -q "gh is not installed"'
 finish installer
 fi
 
