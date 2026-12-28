@@ -1,0 +1,44 @@
+name: Tests
+
+# The skills' own script tests. Separate from claude.yml: nothing here needs a
+# secret or a write permission, so it can run on any PR, forks included.
+#
+# No `paths:` filter, on purpose. A workflow skipped by one never reports, and a
+# required check that never reports leaves the PR waiting forever. The job names
+# are what a ruleset would require: renaming one means updating the ruleset.
+#
+# `claude plugin eval` is left out: every run costs money and results vary.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push to a PR replaces the run in progress; each push to main keeps its own.
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  panopticon-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: skills/panopticon/tests/run.sh
+
+  statusline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The suite only warns when dash is missing; here that would hide half of it.
+      - run: command -v dash
+      - run: skills/statusline/tests/run.sh

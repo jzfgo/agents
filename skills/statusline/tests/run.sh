@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests for install.sh and the GitHub Actions line. Run by hand; no CI runs them.
+# Tests for install.sh and the GitHub Actions line. CI runs them on every PR.
 #
 # Usage: tests/run.sh                                       everything, in parallel (~15 s)
 #        tests/run.sh installer                             one part

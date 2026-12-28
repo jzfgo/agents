@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests for scope-check.py, crap.py, drift.py and stop-hook.sh. Run by hand; no CI runs them.
+# Tests for scope-check.py, crap.py, drift.py and stop-hook.sh. CI runs them on every PR.
 # Needs git and python3. Works in a temporary folder. Exits 1 if any check fails.
 
 K=$(cd "$(dirname "$0")/.." && pwd) || exit 1
