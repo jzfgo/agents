@@ -3,19 +3,19 @@ name: panopticon
 description: >-
   Audit an existing codebase's quality guardrails and decide, tool by tool,
   which deterministic checks are worth having: inventory the checks it already
-  runs, measure baselines (dead code, duplication, dependency rules, type
-  suppressions, complexity against coverage, mutation testing, dependency
-  audit), confirm each tool really analysed the code, and report adopt / audit
-  only / discard with evidence. The audit installs nothing;
-  `/panopticon install` then installs what its report recommends, once approved,
-  and `/panopticon report` lists what got worse since that audit. Use when the
+  runs, measure what they miss (dead code, duplication, dependency rules,
+  complexity, mutation testing), and report adopt / audit only / discard with
+  evidence. The audit installs nothing; `/panopticon install` then installs what
+  it recommends, once approved, `/panopticon report` lists what got worse since,
+  and `/panopticon init` sets up the guardrails of a new project. Use when the
   user says "panopticon", "audit our quality checks", "which linters or
   guardrails should this repo have", "is knip / vulture / mutation testing worth
   it here", or wants a baseline of a repo's technical debt or what changed since
-  the last one. Not for installing or configuring a check outside that command,
-  not for fixing lint errors or failing CI, not for reviewing a diff or PR, not
-  for writing tests, and not for a security review.
-argument-hint: "[path] | install [tool...] | report [tool...]"
+  the last one. Not for installing or configuring a check outside those commands,
+  not for scaffolding a project, not for fixing lint errors or failing CI, not
+  for reviewing a diff or PR, not for writing tests, and not for a security
+  review.
+argument-hint: "[path] | install [tool...] | report [tool...] | init [tool...]"
 ---
 
 # Panopticon
@@ -34,6 +34,8 @@ on a list.
 | `/panopticon install knip` | The same, for the tools named |
 | `/panopticon report` | List what is new since the latest audit |
 | `/panopticon report jscpd` | The same, for the tools named |
+| `/panopticon init` | Set up the guardrails of a new project |
+| `/panopticon init knip` | The same, for the tools named |
 
 - **Install mode**: read `references/install.md` and follow it instead of the
   audit's rules and steps below, except step 3, which it uses to measure again.
@@ -42,8 +44,11 @@ on a list.
 - **Report mode**: read `references/report.md` and follow it instead of the
   audit's rules and steps below, except the parts it names. Enter it only when the
   user's own message asks what changed since the audit.
-- To audit a directory called `install` or `report`, the user writes `./install`
-  or `./report`.
+- **Init mode**: read `references/init.md` and follow it instead of the audit's rules
+  and steps below, except the parts it names. Enter it only when the user's own
+  message asks Panopticon to set up a project.
+- To audit a directory called `install`, `report` or `init`, the user writes
+  `./install`, `./report` or `./init`.
 - "Audit and install" is an audit: deliver the report, and end with the install
   command.
 

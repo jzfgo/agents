@@ -31,7 +31,8 @@ has a suffix that is not a number (`-report-b.md`), take the last one modified. 
 this checkout has none, look in the others that `git worktree list` prints. Name
 the report you used, with its commit and scope, in the plan.
 
-- **No report anywhere**: say so, offer to run `/panopticon` first, and stop.
+- **No report anywhere**: say so, offer to run `/panopticon` first (or
+  `/panopticon init` if the project has hardly any code), and stop.
   Do not measure, and do not suggest tools: nothing backs them yet.
 - **The user named tools**: take only those. Mention other adoptable ones in one
   line at most.
