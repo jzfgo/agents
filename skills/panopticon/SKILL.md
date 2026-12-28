@@ -209,8 +209,8 @@ Commit <sha> · <date> · scope: <repo or path>
 - The real ones, as path:line and what is wrong
 - Config that was needed, verbatim. Write dependency rules as config too, not
   only in prose: installing starts from them
-- For **Audit only**: the exact scope (paths, modules, exclusions), the full config
-  and how long it took. `/panopticon report` runs it again on this commit
+- For **Audit only**: the exact scope (paths, modules, exclusions, and which test
+  files ran), the full config and how long it took. `/panopticon report` runs it again on this commit
 - To adopt it: what has to be fixed first
 
 ## Not measured

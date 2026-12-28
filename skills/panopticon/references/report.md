@@ -70,8 +70,11 @@ cost and the approval they wait for.
 - If a tool needs the project's dependencies, install each clone's from its own
   lockfile.
 - Use one copy of each tool, at the version the audit names, for both clones. Take
-  its config and scope from the audit too. If the audit leaves out a part of the
+  its config and scope from the audit too, and for mutation testing the same test
+  files: with fewer, more mutants survive. If the audit leaves out a part of the
   config, write it once, use it on both sides, and include it in the drift report.
+- Compare the old commit's result with the figures in the audit. They should agree;
+  if they do not, find out what differs (usually the scope or the tests) or say so.
 - Run as step 3 of `SKILL.md` says, from the same folder in each clone, so that
   paths match. **Each side needs its own scope check.** If one side does not pass,
   the tool is **not compared**.
@@ -88,8 +91,11 @@ It never means "nothing new".
 Then read in the code every finding marked `NEW` or `WORSE`, up to 15, otherwise 15
 spread across files, and say how many you read:
 
-- A `NEW` and a `GONE` for the same code, edited in between, are one finding that
-  changed, not a new one.
+- `CHANGED` is an old finding whose code was edited. Count it apart: it
+  is not new debt. The script finds most of them; a `NEW` and a `GONE` that you see
+  are the same code belong there too.
+- A function or block moved to another file shows as `NEW` there and `GONE` here.
+  Look for its counterpart before calling either one real.
 - Sort the rest into real, false and deliberate, as the audit does.
 - Repeat by hand the new survivors you will call gaps, in the clone of the new
   commit (step 3.5 of `SKILL.md`).
@@ -107,13 +113,13 @@ forbid writing in this checkout hold here too. Use this structure:
 Audit <file>, commit <old> → <new> · <date>
 
 ## Summary
-| Tool | New | Worse | Gone | Same |
+| Tool | New | Worse | Changed | Gone | Same |
 
 ## <tool>
 - Command, version, and the scope check of each side
 - New: path:line, what it is, and real / false / deliberate
 - Worse, for complexity: path:line, before and after
-- Gone: fixed, or removed with its code
+- Gone: fixed, moved, or removed with its code
 
 ## Gates
 Any that CI no longer runs or that was loosened, and frozen debt that can go down

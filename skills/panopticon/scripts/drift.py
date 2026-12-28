@@ -13,10 +13,12 @@ KIND, and what makes two findings the same one:
 --renames takes the output of `git diff -M --diff-filter=R --name-status A B`,
 so the findings of a renamed file are not reported as new.
 
-Prints NEW and GONE lines (what, location, finding) and a count. A finding that
-appears more often than before is new once per extra copy; when copies are
-identical, the location shown is the last one. For crap, WORSE marks a named
-function that was already listed and is now more complex: it counts as the same.
+Prints NEW, GONE and CHANGED lines (what, location, finding) and a count. A
+finding that appears more often than before is new once per extra copy; when
+copies are identical, the location shown is the last one. CHANGED (stryker and
+jscpd) is an old finding whose code was edited: the same files and mutation, and
+code at least 60% alike. For crap, WORSE marks a named function that was already
+listed and is now more complex: it counts as the same.
 
 Exit 0 when compared, whatever it finds. Exit 2 when an input is missing, is
 not of that kind, or shows that the tool analysed nothing.
@@ -26,6 +28,7 @@ import json
 import re
 import sys
 from collections import defaultdict
+from difflib import SequenceMatcher
 
 p = argparse.ArgumentParser(description=__doc__,
                             formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -38,6 +41,10 @@ a = p.parse_args()
 
 def flat(text):
     return " ".join(text.split())
+
+
+def short(text):
+    return text if len(text) <= 100 else text[:97] + "..."
 
 
 # Each reader yields (identity, location, finding, complexity or None).
@@ -55,9 +62,12 @@ def stryker(text, now):
             code = lines[start["line"] - 1:end["line"]]
             code[-1] = code[-1][:end["column"] - 1]     # columns start at 1
             code[0] = code[0][start["column"] - 1:]
-            change = f'{flat(" ".join(code))} -> {flat(m.get("replacement") or "")}'
-            yield ((now(path), m["mutatorName"], change, lines[start["line"] - 1].strip()),
-                   f'{path}:{start["line"]}', f'{m["mutatorName"]} ({m["status"]}): {change}', None)
+            before, after = flat(" ".join(code)), flat(m.get("replacement") or "")
+            # A mutant of a whole block has the block as its code; a smaller one, its line
+            place = ((after, before) if end["line"] > start["line"]
+                     else (f"{before} -> {after}", lines[start["line"] - 1].strip()))
+            yield ((now(path), m["mutatorName"], *place), f'{path}:{start["line"]}',
+                   f'{m["mutatorName"]} ({m["status"]}): {short(before)} -> {short(after)}', None)
 
 
 def jscpd(text, now):
@@ -118,13 +128,36 @@ if a.renames:
         sys.exit(2)
 
 old, new = read(a.old, lambda f: renames.get(f, f)), read(a.new, lambda f: f)
-count = {"NEW": 0, "GONE": 0}
-for label, here, there in (("NEW", new, old), ("GONE", old, new)):
-    for identity, found in here.items():
-        extra = len(found) - len(there.get(identity, []))
-        for where, what, _ in found[-extra:] if extra > 0 else []:
-            count[label] += 1
-            print(f"{label}\t{where}\t{what}")
+
+
+def extra(here, there):
+    """What `here` has more copies of than `there`."""
+    return [(identity, item) for identity, found in here.items()
+            for item in found[len(there.get(identity, [])):]]
+
+
+def alike(one, other):
+    # The code is the last part of the identity; the rest has to be equal
+    if one[:-1] != other[:-1]:
+        return 0
+    return SequenceMatcher(None, one[-1].split(), other[-1].split(), False).ratio()
+
+
+added, gone, changed = extra(new, old), extra(old, new), []
+if a.kind in ("stryker", "jscpd"):
+    pairs = sorted(((alike(n[0], o[0]), i, j) for i, n in enumerate(added)
+                    for j, o in enumerate(gone)), key=lambda t: -t[0])
+    used_new, used_old = set(), set()
+    for ratio, i, j in pairs:
+        if ratio >= 0.6 and i not in used_new and j not in used_old:
+            used_new.add(i)
+            used_old.add(j)
+    changed = [added[i] for i in sorted(used_new)]
+    added = [f for i, f in enumerate(added) if i not in used_new]
+    gone = [f for j, f in enumerate(gone) if j not in used_old]
+for label, findings in (("NEW", added), ("GONE", gone), ("CHANGED", changed)):
+    for _, (where, what, _) in findings:
+        print(f"{label}\t{where}\t{what}")
 for identity, found in new.items():
     before = old.get(identity, [])
     if len(found) == len(before) == 1 and found[0][2] and identity[-1] != "(anonymous)":
@@ -132,4 +165,4 @@ for identity, found in new.items():
         if now_ > was:
             print(f"WORSE\t{where}\t{what}: complexity {was} -> {now_}")
 same = sum(min(len(v), len(old.get(k, []))) for k, v in new.items())
-print(f'new={count["NEW"]} gone={count["GONE"]} same={same}')
+print(f"new={len(added)} gone={len(gone)} changed={len(changed)} same={same}")
