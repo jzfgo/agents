@@ -88,6 +88,6 @@ Don't include your profile in it, because issues are public.
 
 ## Credits and license
 
-MIT. The extraction method derives from
+MIT, see [LICENSE](./LICENSE). The extraction method derives from
 [sam-dumont/claude-skills](https://github.com/sam-dumont/claude-skills)
 (MIT, © 2025 Sam Dumont). See [NOTICE](./NOTICE).

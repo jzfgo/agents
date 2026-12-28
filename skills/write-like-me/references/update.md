@@ -17,7 +17,10 @@ of another one, tell the author that it is now out of date; don't edit it unless
 they ask.
 
 Run the regression suite first (`regression-suite.md` explains how to read the
-results), then match the fix to what the suite tells you:
+results), then match the fix to what the suite tells you. If the profile came
+without `regression/`, there is nothing to run: skip this step, never report
+results for it, and match the fix to the complaint. "Always close the loop" below
+creates the suite.
 
 **A specific complaint** — "it keeps using em-dashes", "it opens every reply with
 a question". Treat it as a Pass 3 marking: label it, follow the label to the
