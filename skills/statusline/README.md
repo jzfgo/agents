@@ -141,7 +141,7 @@ zmx session, the worktree name or the subdirectory. Items can be reordered with
 [`tests/run.sh`](tests/run.sh) checks the installer (mostly the `--github` paths)
 and the GitHub Actions line under bash and, if installed, dash. It uses a temporary
 home and a fake `gh` and clock, so it touches neither your installs nor the network.
-No CI runs it: run it by hand after changing `scripts/` or `assets/`.
+CI runs it on every PR; run it by hand while changing `scripts/` or `assets/`.
 
 ## Dependencies
 
