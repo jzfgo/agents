@@ -63,7 +63,8 @@ if [ -e "$FAKE/fail" ]; then
 fi
 
 # edit and delete ignore the value and act on the whole (host, type) set;
-# create adds to a TXT set but replaces an A set.
+# create adds to a TXT set but replaces an A set. Refusing a CNAME next to other
+# records is an assumption (api.md does not say): DNS forbids it.
 new=$(jq -c --arg endpoint "$endpoint" --argjson body "$body" '
   $body.data as $d | ($d.current // $d) as $k
   | def same: .type == $k.type and .host == $k.host;
@@ -74,6 +75,8 @@ new=$(jq -c --arg endpoint "$endpoint" --argjson body "$body" '
   elif $endpoint == "dnsrecords/create" then
     record($d) as $n
     | if $k.type == "TXT" and any(.[]; same and .value == $n.value) then error("TXT record already exists")
+      elif any(.[]; .host == $n.host and .type != $n.type and (.type == "CNAME" or $n.type == "CNAME"))
+        then error("a CNAME cannot coexist with other records")
       elif $k.type == "TXT" then . + [$n]
       else map(select(same | not)) + [$n] end
   elif any(.[]; same) | not then error("no such record")
@@ -165,7 +168,7 @@ given '[{"op":"set","type":"TXT","host":"new","values":["a=1","a=1","b=2"]}]'; r
 ok "set with a repeated value creates it once" '[ $rc -eq 0 ] && [ "$(endpoints)" = "create create" ] && zone_is ". + [{type: \"TXT\", host: \"new\", ttl: \"900\", value: (\"a=1\", \"b=2\")}]"'
 
 given '[{"op":"set","type":"A","host":"new","values":["192.0.2.7","192.0.2.7"]}]'; run apply.sh --yes
-ok "set with the same A twice is one A" '[ $rc -eq 0 ] && [ "$(endpoints)" = create ]'
+ok "set with the same A twice is one A" '[ $rc -eq 0 ] && [ "$(endpoints)" = create ] && zone_is ". + [{type: \"A\", host: \"new\", ttl: \"900\", value: \"192.0.2.7\"}]"'
 
 given '[{"op":"set","type":"TXT","host":"_dmarc","records":[{"value":"v=DMARC1; p=none"},{"value":"v=DMARC1; p=none","ttl":300}]}]'; run apply.sh --yes --allow-destructive
 ok "a repeated value takes the TTL that was given" '[ $rc -eq 0 ] && [ "$(endpoints)" = edit ] && zone_is "map(if .host == \"_dmarc\" then .ttl = \"300\" else . end)"'
@@ -183,7 +186,10 @@ given '[{"op":"add","type":"TXT","host":"@","value":"new=1"},{"op":"remove","typ
 ok "add then remove cancel out" '[ $rc -eq 0 ] && has "Nothing to do." && untouched'
 
 given '[{"op":"remove","type":"TXT","host":"@","value":"old=xyz"},{"op":"delete","type":"CNAME","host":"www"},{"op":"add","type":"A","host":"www","value":"192.0.2.9"}]'; run apply.sh --yes --allow-destructive
-ok "several sets in one run" '[ $rc -eq 0 ] && has "Applied and verified" && zone_is "map(select(.value != \"old=xyz\" and .host != \"www\")) + [{type: \"A\", host: \"www\", ttl: \"900\", value: \"192.0.2.9\"}]"'
+ok "several sets in one run" '[ $rc -eq 0 ] && [ "$(endpoints)" = "edit create delete create" ] && has "Applied and verified" && zone_is "map(select(.value != \"old=xyz\" and .host != \"www\")) + [{type: \"A\", host: \"www\", ttl: \"900\", value: \"192.0.2.9\"}]"'
+
+given '[{"op":"add","type":"CNAME","host":"_dmarc","value":"example.net"},{"op":"delete","type":"TXT","host":"_dmarc"}]'; run apply.sh --yes --allow-destructive
+ok "a TXT is deleted before a CNAME takes its name" '[ $rc -eq 0 ] && [ "$(endpoints)" = "delete create" ] && zone_is "map(if .host == \"_dmarc\" then .type = \"CNAME\" | .value = \"example.net\" else . end)"'
 
 # --- Plans that must be refused ---
 
@@ -260,6 +266,11 @@ given "$SET_THREE"; echo "1 ko" > "$FAKE/fail"; run apply.sh --yes --allow-destr
 ok "failure at step 1: exit 1 and the zone is intact" '[ $rc -eq 1 ] && [ "$(endpoints)" = edit ] && zone_is .'
 ok "failure at step 1: lists both steps not run" 'has "  create TXT @ two=2" && has "  create TXT @ three=3"'
 ok "failure at step 1: shows the set as it was" 'has "  TXT @ 300  v=spf1 -all" && has "  TXT @ 900  old=xyz" && has "  TXT @ 900  keep=1"'
+
+given '[{"op":"delete","type":"CNAME","host":"www"},{"op":"add","type":"A","host":"www","value":"192.0.2.9"}]'; echo "2 ko" > "$FAKE/fail"; run apply.sh --yes --allow-destructive
+ok "failure after deleting a CNAME: shows the CNAME" '[ $rc -eq 1 ] && has "FAILED at step 2/2: create A www" && has "  CNAME www 900  example.com"'
+given '[{"op":"delete","type":"TXT","host":"_dmarc"},{"op":"add","type":"CNAME","host":"_dmarc","value":"example.net"}]'; echo "2 ko" > "$FAKE/fail"; run apply.sh --yes --allow-destructive
+ok "failure after deleting a TXT for a CNAME: shows the TXT" '[ $rc -eq 1 ] && has "  TXT _dmarc 900  v=DMARC1; p=none"'
 
 given "$ADD_ONE"; echo "1 lost" > "$FAKE/fail"; run apply.sh --yes
 ok "a write that did not take: exit 1" '[ $rc -eq 1 ] && has "does not match yet" && ! has "Applied and verified"'
