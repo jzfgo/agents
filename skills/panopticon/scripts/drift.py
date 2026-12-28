@@ -10,15 +10,18 @@ KIND, and what makes two findings the same one:
   crap     The saved output of crap.py. The same file and function name.
   lines    `file<TAB>finding` per line, for any other tool. The whole line.
 
---renames takes the output of `git diff -M --diff-filter=R --name-status A B`,
-so the findings of a renamed file are not reported as new.
+--renames takes the output of `git -c core.quotePath=false diff -M
+--diff-filter=R --name-status --relative A B`, run in the folder where the tool
+ran, so the findings of a renamed file are not reported as new.
 
 Prints NEW, GONE and CHANGED lines (what, location, finding) and a count. A
 finding that appears more often than before is new once per extra copy; when
 copies are identical, the location shown is the last one. CHANGED (stryker and
 jscpd) is an old finding whose code was edited: the same files and mutation, and
-code at least 60% alike. For crap, WORSE marks a named function that was already
-listed and is now more complex: it counts as the same.
+code at least 60% alike. For crap, WORSE marks a function that was already listed
+and is now more complex, or lost more than 5 points of coverage: it counts as the
+same too. Functions of a file that share a name, as all the anonymous ones do, are
+paired by the closest complexity, so a pair may be two different functions.
 
 Exit 0 when compared, whatever it finds. Exit 2 when an input is missing, is
 not of that kind, or shows that the tool analysed nothing.
@@ -47,12 +50,13 @@ def short(text):
     return text if len(text) <= 100 else text[:97] + "..."
 
 
-# Each reader yields (identity, location, finding, complexity or None).
+# Each reader yields (identity, location, finding, (complexity, coverage) or None).
 
 def stryker(text, now):
     files = json.loads(text)["files"]
-    if not any(f["mutants"] for f in files.values()):
-        raise ValueError("no mutants: the tool analysed nothing")
+    tested = ("Killed", "Survived", "NoCoverage", "Timeout")
+    if not any(m["status"] in tested for f in files.values() for m in f["mutants"]):
+        raise ValueError("no mutant was tested")
     for path, f in files.items():
         lines = f["source"].splitlines()
         for m in f["mutants"]:
@@ -93,7 +97,7 @@ def crap(text, now):
         row = line.split("\t")
         if len(row) == 5 and row[0] != "CRAP":
             path = row[3].rpartition(":")[0]
-            yield (now(path), row[4]), row[3], row[4], int(row[1])
+            yield (now(path), row[4]), row[3], row[4], (int(row[1]), int(row[2]))
 
 
 def lines(text, now):
@@ -122,6 +126,8 @@ if a.renames:
         with open(a.renames, encoding="utf-8") as f:
             for row in filter(str.strip, f):
                 _, before, after = row.rstrip("\n").split("\t")
+                if '"' in (before[0], after[0]):
+                    raise ValueError("quoted path, use git -c core.quotePath=false")
                 renames[before] = after
     except (OSError, ValueError) as e:
         print(f"{a.renames}: not a list of renames: {e}", file=sys.stderr)
@@ -130,10 +136,18 @@ if a.renames:
 old, new = read(a.old, lambda f: renames.get(f, f)), read(a.new, lambda f: f)
 
 
-def extra(here, there):
-    """What `here` has more copies of than `there`."""
-    return [(identity, item) for identity, found in here.items()
-            for item in found[len(there.get(identity, [])):]]
+def pair(here, there):
+    """Pairs of (here, there) for one identity, by the closest complexity."""
+    if a.kind != "crap":
+        return list(zip(here, there))
+    here, there, pairs = list(here), list(there), []
+    while here and there:
+        best = min(((h, t) for h in here for t in there),
+                   key=lambda p: [abs(x - y) for x, y in zip(p[0][2], p[1][2])])
+        pairs.append(best)
+        here.remove(best[0])
+        there.remove(best[1])
+    return pairs
 
 
 def alike(one, other):
@@ -143,7 +157,22 @@ def alike(one, other):
     return SequenceMatcher(None, one[-1].split(), other[-1].split(), False).ratio()
 
 
-added, gone, changed = extra(new, old), extra(old, new), []
+added, gone, changed, worse, same = [], [], [], [], 0
+for identity in [*new, *(k for k in old if k not in new)]:
+    now, was = new.get(identity, []), old.get(identity, [])
+    pairs = pair(now, was)
+    same += len(pairs)
+    for n, o in pairs:
+        now.remove(n)
+        was.remove(o)
+        if n[2]:
+            (comp, cov), (old_comp, old_cov) = n[2], o[2]
+            why = ([f"complexity {old_comp} -> {comp}"] if comp > old_comp else []) + (
+                [f"coverage {old_cov}% -> {cov}%"] if old_cov - cov > 5 else [])
+            if why:
+                worse.append((n[0], f'{n[1]}: {", ".join(why)}'))
+    added += [(identity, item) for item in now]
+    gone += [(identity, item) for item in was]
 if a.kind in ("stryker", "jscpd"):
     pairs = sorted(((alike(n[0], o[0]), i, j) for i, n in enumerate(added)
                     for j, o in enumerate(gone)), key=lambda t: -t[0])
@@ -158,11 +187,6 @@ if a.kind in ("stryker", "jscpd"):
 for label, findings in (("NEW", added), ("GONE", gone), ("CHANGED", changed)):
     for _, (where, what, _) in findings:
         print(f"{label}\t{where}\t{what}")
-for identity, found in new.items():
-    before = old.get(identity, [])
-    if len(found) == len(before) == 1 and found[0][2] and identity[-1] != "(anonymous)":
-        (where, what, now_), was = found[0], before[0][2]
-        if now_ > was:
-            print(f"WORSE\t{where}\t{what}: complexity {was} -> {now_}")
-same = sum(min(len(v), len(old.get(k, []))) for k, v in new.items())
-print(f"new={len(added)} gone={len(gone)} changed={len(changed)} same={same}")
+for where, what in worse:
+    print(f"WORSE\t{where}\t{what}")
+print(f"new={len(added)} gone={len(gone)} worse={len(worse)} changed={len(changed)} same={same}")

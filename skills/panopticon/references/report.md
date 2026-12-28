@@ -21,8 +21,10 @@ new since the audit, in the diagnostics that no gate watches.
 
 Take the latest audit as step 1 of `references/install.md` says, including the
 other worktrees. Files that end in `-drift.md` are not audits. Then check its
-commit with `git cat-file -t <sha>`, and try `git fetch origin <sha>` if it is
-missing.
+commit with `git cat-file -t <sha>`. If it is missing, recover it in a clone of the
+remote under `$TMP`, not in the user's checkout: a full clone (a checkout from a
+cloud job is often shallow), and then `git fetch origin <sha>`, which needs the
+full SHA. Older audits give a short one, so there the full clone decides.
 
 - **No audit anywhere**: say so, offer to run `/panopticon`, and stop.
 - **The commit cannot be recovered**: say that there is nothing to compare with,
@@ -65,7 +67,8 @@ cost and the approval they wait for.
 
 ## 4. Measure both commits
 
-- Make one clone per commit in `$TMP`, and check out each commit there. Never
+- Make one clone per commit in `$TMP`, from a repo that has both commits, and check
+  out each one there. Never
   switch the user's checkout to another commit.
 - If a tool needs the project's dependencies, install each clone's from its own
   lockfile.
@@ -81,9 +84,11 @@ cost and the approval they wait for.
 
 ## 5. Compare
 
-    git diff -M --diff-filter=R --name-status --relative <old> <new> > "$TMP/renames"
+    git -c core.quotePath=false diff -M --diff-filter=R --name-status --relative <old> <new> > "$TMP/renames"
     "$SKILL/scripts/drift.py" <kind> <old output> <new output> --renames "$TMP/renames"
 
+Run the `git diff` in the folder where the tool ran, in a clone with both commits:
+from another one the paths do not match, and every renamed file looks new.
 `references/tools.md` says which output each tool gives, under "Input for
 `drift.py`". Exit status 2 means that one side cannot be read: fix the measurement.
 It never means "nothing new".
@@ -118,7 +123,7 @@ Audit <file>, commit <old> → <new> · <date>
 ## <tool>
 - Command, version, and the scope check of each side
 - New: path:line, what it is, and real / false / deliberate
-- Worse, for complexity: path:line, before and after
+- Worse: path:line, and its complexity or coverage before and after
 - Gone: fixed, moved, or removed with its code
 
 ## Gates

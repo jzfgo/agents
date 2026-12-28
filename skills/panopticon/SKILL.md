@@ -193,7 +193,7 @@ give the absolute path and anything you created for it. Use this structure:
 ```markdown
 # Panopticon: <repo>
 
-Commit <sha> · <date> · scope: <repo or path>
+Commit <full sha> · <date> · scope: <repo or path>
 
 ## Verdicts
 | Tool | Question | Verdict | Why (one line) |
