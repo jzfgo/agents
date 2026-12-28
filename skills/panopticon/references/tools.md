@@ -211,7 +211,9 @@ For report mode. Run each tool from the same folder in both clones.
 type-coverage prints absolute paths, which differ between clones, and positions,
 which move:
 
-    type-coverage -p <tsconfig> --detail | sed -nE "s|^$PWD/(.*):[0-9]+:[0-9]+: |\1\t|p"
+    type-coverage -p <tsconfig> --detail | awk -v d="$PWD/" '
+      index($0, d) == 1 && match($0, /:[0-9]+:[0-9]+: /) {
+        print substr($0, length(d) + 1, RSTART - length(d) - 1) "\t" substr($0, RSTART + RLENGTH) }'
 
 mutmut numbers its mutants, and the numbers move when a function changes, so
 compare their diffs. Checked with 3.10, where `$M` is the `mutmut` command:

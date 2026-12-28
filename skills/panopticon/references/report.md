@@ -50,8 +50,9 @@ full SHA. Older audits give a short one, so there the full clone decides.
   give its verdict and what this mode does with it.
 - For mutation testing, **skip a module that cannot have changed**: `git diff
   --quiet <old> <new> --` is clean for the module, everything it imports from the
-  repo, its tests, the test config and the lockfile. Say which ones you skipped.
-  In doubt, measure it.
+  repo, directly or not, every test file that reaches it (not only its own: a
+  weaker integration test lets mutants survive too), what those tests import, the
+  test config and the lockfile. Say which ones you skipped. In doubt, measure it.
 - A module or folder that no longer exists was removed, not improved. Say so.
 
 ## 3. Agree on the cost
@@ -98,7 +99,9 @@ spread across files, and say how many you read:
 
 - `CHANGED` is an old finding whose code was edited. Count it apart: it
   is not new debt. The script finds most of them; a `NEW` and a `GONE` that you see
-  are the same code belong there too.
+  are the same code belong there too. It can also be wrong: new code that looks like
+  an old finding that went away, in the same file or pair of files, is paired with
+  it. Read up to 15 of these too, and move to new the ones that are.
 - A function or block moved to another file shows as `NEW` there and `GONE` here.
   Look for its counterpart before calling either one real.
 - Sort the rest into real, false and deliberate, as the audit does.

@@ -126,8 +126,10 @@ if a.renames:
         with open(a.renames, encoding="utf-8") as f:
             for row in filter(str.strip, f):
                 _, before, after = row.rstrip("\n").split("\t")
-                if '"' in (before[0], after[0]):
+                if '"' in (before[:1], after[:1]):
                     raise ValueError("quoted path, use git -c core.quotePath=false")
+                if not (before and after):
+                    raise ValueError("empty path")
                 renames[before] = after
     except (OSError, ValueError) as e:
         print(f"{a.renames}: not a list of renames: {e}", file=sys.stderr)

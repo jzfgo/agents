@@ -137,6 +137,8 @@ sed 's/"Survived"\|"Killed"/"CompileError"/g' st.json > st-broken.json
 check "drift: mutants, but none was tested"  2 "st-broken.json"        drift stryker st.json st-broken.json
 printf 'R100\t"src/sesi\\303\\263n.ts"\tsrc/b.ts\n' > renames-quoted
 check "drift: quoted rename is refused"      2 "core.quotePath=false"  drift stryker st.json st.json --renames renames-quoted
+printf 'R100\t\tsrc/b.ts\n' > renames-empty
+check "drift: rename without a path"         2 "empty path"            drift stryker st.json st.json --renames renames-empty
 check "drift: no mutants on one side"        2 "st-none.json"          drift stryker st.json st-none.json
 check "drift: missing input"                 2 "nowhere.json"          drift stryker nowhere.json st.json
 check "drift: another tool's report"         2 "cp.json"               drift stryker st.json cp.json

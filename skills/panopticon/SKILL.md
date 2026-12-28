@@ -8,13 +8,13 @@ description: >-
   audit), confirm each tool really analysed the code, and report adopt / audit
   only / discard with evidence. The audit installs nothing;
   `/panopticon install` then installs what its report recommends, once approved,
-  and `/panopticon report` lists what got worse since that audit. Use when the user says "panopticon", "audit our quality checks", "which linters
-  or guardrails should this repo have", "is knip / vulture / mutation testing
-  worth it here", or wants a baseline of a repo's technical debt or what changed
-  since the last one. Not for
-  installing or configuring a check outside that command, not for fixing lint
-  errors or failing CI, not for reviewing a diff or PR, not for writing tests,
-  and not for a security review.
+  and `/panopticon report` lists what got worse since that audit. Use when the
+  user says "panopticon", "audit our quality checks", "which linters or
+  guardrails should this repo have", "is knip / vulture / mutation testing worth
+  it here", or wants a baseline of a repo's technical debt or what changed since
+  the last one. Not for installing or configuring a check outside that command,
+  not for fixing lint errors or failing CI, not for reviewing a diff or PR, not
+  for writing tests, and not for a security review.
 argument-hint: "[path] | install [tool...] | report [tool...]"
 ---
 
