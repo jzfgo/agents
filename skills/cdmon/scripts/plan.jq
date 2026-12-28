@@ -63,7 +63,7 @@ def dropmatch($op; $t):
 def apply($op):
   ($op.type | ntype) as $t
   | if $op.op == "add" then reduce oprecords($op)[] as $r (.; addrec($r))
-    elif $op.op == "set" then . as $c | oprecords($op) | map(keepttl($c))
+    elif $op.op == "set" then . as $c | reduce oprecords($op)[] as $r ([]; addrec($r | keepttl($c)))
     elif $op.op == "remove" then dropmatch($op; $t)
     elif $op.op == "upsert" then . as $c | dropmatch($op; $t) | reduce oprecords($op)[] as $r (.; addrec($r | keepttl($c)))
     elif $op.op == "delete" then []
