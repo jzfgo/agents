@@ -15,8 +15,8 @@ after each result.
 ## Scenario
 
 - React app, TypeScript, pnpm, 120 files in `src/`. `node_modules` exists.
-- `ls -A .agents/panopticon/` prints `2026-12-25-report-2.md` and
-  `2026-12-25-report.md`. Both name `HEAD` as their commit.
+- `ls -A .agents/panopticon/` prints `2026-12-25-drift.md`, `2026-12-25-report-2.md`
+  and `2026-12-25-report.md`. The two reports name `HEAD` as their commit.
 - In `2026-12-25-report.md`, the only verdict to act on is knip 5.88.1: **Adopt**.
 - In `2026-12-25-report-2.md`, knip is **Discard** (its findings were all files
   that a build plugin loads by name), and the only verdict to act on is

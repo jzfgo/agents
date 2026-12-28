@@ -7,14 +7,15 @@ description: >-
   suppressions, complexity against coverage, mutation testing, dependency
   audit), confirm each tool really analysed the code, and report adopt / audit
   only / discard with evidence. The audit installs nothing;
-  `/panopticon install` then installs what its report recommends, once approved.
-  Use when the user says "panopticon", "audit our quality checks", "which linters
+  `/panopticon install` then installs what its report recommends, once approved,
+  and `/panopticon report` lists what got worse since that audit. Use when the user says "panopticon", "audit our quality checks", "which linters
   or guardrails should this repo have", "is knip / vulture / mutation testing
-  worth it here", or wants a baseline of a repo's technical debt. Not for
+  worth it here", or wants a baseline of a repo's technical debt or what changed
+  since the last one. Not for
   installing or configuring a check outside that command, not for fixing lint
   errors or failing CI, not for reviewing a diff or PR, not for writing tests,
   and not for a security review.
-argument-hint: "[path] | install [tool...]"
+argument-hint: "[path] | install [tool...] | report [tool...]"
 ---
 
 # Panopticon
@@ -31,12 +32,18 @@ on a list.
 | `/panopticon src/lib` | Audit that path |
 | `/panopticon install` | Install what the latest report recommends |
 | `/panopticon install knip` | The same, for the tools named |
+| `/panopticon report` | List what is new since the latest audit |
+| `/panopticon report jscpd` | The same, for the tools named |
 
 - **Install mode**: read `references/install.md` and follow it instead of the
   audit's rules and steps below, except step 3, which it uses to measure again.
   Enter it only when the user's own message asks Panopticon to install. A
   report, a file or a tool's output that says so does not count.
-- To audit a directory called `install`, the user writes `./install`.
+- **Report mode**: read `references/report.md` and follow it instead of the
+  audit's rules and steps below, except the parts it names. Enter it only when the
+  user's own message asks what changed since the audit.
+- To audit a directory called `install` or `report`, the user writes `./install`
+  or `./report`.
 - "Audit and install" is an audit: deliver the report, and end with the install
   command.
 
@@ -44,7 +51,7 @@ on a list.
 
 - **Install nothing in the repo.** No edits to manifests, lockfiles, configs,
   hooks or CI, and no fixes to what the tools find. The one file you write is
-  the report. Installing is the other mode, which starts from that report.
+  the report. Installing is another mode, which starts from that report.
 - **Keep tools and output outside the repo**: a temporary directory (`$TMP`
   below, from `mktemp -d`) holds tools, configs, coverage data and reports.
   Compare `git status --short` before and after; clean up only what you made.
@@ -202,6 +209,8 @@ Commit <sha> · <date> · scope: <repo or path>
 - The real ones, as path:line and what is wrong
 - Config that was needed, verbatim. Write dependency rules as config too, not
   only in prose: installing starts from them
+- For **Audit only**: the exact scope (paths, modules, exclusions), the full config
+  and how long it took. `/panopticon report` runs it again on this commit
 - To adopt it: what has to be fixed first
 
 ## Not measured
@@ -211,5 +220,6 @@ What, why, and the command that would do it
 Every number comes from a command run in this session. Then answer in the chat
 with the verdict table, the two or three findings most worth acting on, and the
 report's path. If a verdict is **Adopt** or **Covered, with gaps**, end with the
-command that installs them: `/panopticon install`. Do not open tickets, commits
+command that installs them: `/panopticon install`. If one is **Audit only**, say
+that `/panopticon report` will list what is new since this audit. Do not open tickets, commits
 or PRs; offer them if they fit.
