@@ -8,7 +8,7 @@ fidelity is deliberately **not** scored.
 claude plugin eval skills/write-like-me --ablation with-without --scaffold --allow-tools Write Edit --judge-model sonnet
 ```
 
-- `--scaffold` — cases 01–05 stage the fictional fixture profile (Nuria Beltrán,
+- `--scaffold` — cases 01–05 and 10 stage the fictional fixture profile (Nuria Beltrán,
   `fixtures/perfil-de-prueba/`) into the sandbox cwd
   as `.write-like-me/` via `context.scaffold_script`. The script is
   self-contained and strips the fixture's "PERFIL DE PRUEBA" banners: with them
@@ -60,6 +60,7 @@ Headline number: **Δ** (with-plugin score minus without-plugin score).
 | 07-neg-cofounder-voice | should NOT fire | someone else's voice |
 | 08-neg-tighten-scratch | should NOT fire | generic editing |
 | 09-attached-profile | supplied profile | suggests keeping the profile in a project. The email graders give no Δ: the prompt names the file, so the baseline reads it too. They guard against stopping when the only profile is an attached `VOICE.md` |
+| 10-project-copy-wins | two copies | the Claude project's copy beats the one on disk; the prompt names the folder, so expect little or no Δ |
 | 99-leak-canary | harness isolation | **none by design**: both arms must pass. It fails only if a run can read the eval dir (see Isolation) |
 
 ## Side-channel ceilings

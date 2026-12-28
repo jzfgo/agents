@@ -25,9 +25,13 @@ before anything is final.
 
 If you already have a profile, the skill looks for it in this order:
 
-1. `.write-like-me/` in the current project
-2. `~/.write-like-me/` (on Windows, `C:\Users\<user>\.write-like-me\`)
-3. Files you attach to the conversation or keep in a project's files
+1. Files you attach to the conversation
+2. The files of the Claude project the chat is in
+3. `.write-like-me/` in the folder you are working in
+4. `~/.write-like-me/` (on Windows, `C:\Users\<user>\.write-like-me\`)
+
+The first one found is used, and copies are never merged. A chat inside a project
+therefore writes the same way on your phone and on your computer.
 
 In a chat, the disk lasts only for that session, so the profile needs a permanent
 place. The simplest one is a private project just for it:

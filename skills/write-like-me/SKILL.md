@@ -26,14 +26,19 @@ the profile and the profile never has to be published.
 
 Before anything else, look for the profile, in this order:
 
-1. `.write-like-me/` in the current project — a project can pin its own voice.
-2. `~/.write-like-me/` — the user's default.
-3. A profile the user supplied themselves: files attached to this conversation,
-   or the files of the project it belongs to. Recognise it by its file names,
-   `VOICE.md` above all, loose or inside a folder or zip.
+1. Files the user attached to this conversation.
+2. The files of the Claude project (or its equivalent in another app) that this
+   chat belongs to.
+3. `.write-like-me/` in the working directory — a repo can pin its own voice.
+4. `~/.write-like-me/` — the user's default. On Windows, that is
+   `%USERPROFILE%\.write-like-me\`.
 
-The first one found wins outright; do not merge them. The exception is a profile
-the user attached and asked you to use: that beats the ones on disk.
+In 1 and 2, recognise a profile by its file names, `VOICE.md` above all, loose or
+inside a folder or zip.
+
+The first one found wins outright; do not merge them. A profile the user names
+beats this order. If you come across more than one copy, say in one line which one
+you used, after the work. Don't go looking for others just to report them.
 
 A supplied profile often arrives incomplete. `VOICE.md` is enough to write.
 Without `GROUNDING.md`, assert nothing about the author that isn't in the

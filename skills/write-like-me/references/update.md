@@ -11,9 +11,10 @@ reading a generated sample and saying precisely what was off. If the fix turns
 out to need a real re-extraction, `init` handles that and knows to keep the
 existing profile as its starting draft.
 
-Resolve the profile the way `SKILL.md` does: project-local `.write-like-me/`
-first, then `~/.write-like-me/`, then one the user supplied. If there is none,
-this is an `init`, not an update — say so and stop.
+Resolve the profile in the order `SKILL.md` gives. If there is none, this is an
+`init`, not an update — say so and stop. Correct only the copy in use. If you know
+of another one, tell the author that it is now out of date; don't edit it unless
+they ask.
 
 Run the regression suite first (`regression-suite.md` explains how to read the
 results), then match the fix to what the suite tells you:
@@ -76,7 +77,9 @@ Whatever the fix, do these two things or it will come back:
    next person to run `init` needs to know this pattern was already gotten wrong
    once, and how.
 
-Then tell the author which file and which section you changed, in one line. They
+Then tell the author which file and which section you changed, in one line. Name
+the section by what it covers ("the list of banned words"), never by its number
+alone: they should follow it without opening the profile. They
 own the profile; a silent edit to it is worse than no edit.
 
 If the profile came from attachments or project files, or the disk won't outlast
