@@ -15,7 +15,7 @@ skills/<skill-name>/
   SKILL.md          # frontmatter (name, description) + full skill instructions
   evals/
     <NN-case>/        # functional cases for `claude plugin eval`: prompt.md or case.yaml, + graders/*.md
-    evals.json        # functional cases for `skill-creator`
+    evals.json        # functional cases for `skill-creator` (older format)
     trigger_eval.json # trigger test cases: when the skill should/should not fire
 ```
 
@@ -32,10 +32,9 @@ The `description:` field is critical — it drives automatic invocation. It shou
 
 ### Which eval format to use
 
-The two functional formats do different jobs, and a skill can have both:
+Write new functional cases as case directories. `claude plugin eval` runs them with one repeatable command, which catches regressions.
 
-- `evals.json` is read by `skill-creator`, Anthropic's skill for creating and improving skills. Use it while improving a skill, to compare a version with the previous one or with no skill.
-- Case directories are run by `claude plugin eval`. Use them to catch regressions with one repeatable command.
+`evals.json` is the older format of `skill-creator`, Anthropic's skill for creating and improving skills. `skill-creator` uses its cases to compare a version of a skill with the previous one or with no skill. The version synced from claude.ai reads both formats and writes new cases as directories; the public one (`anthropics/skills`) still reads and writes `evals.json`.
 
 Keep an existing `evals.json` when adding case directories. `trigger_eval.json` is separate: `skill-creator` reads it to tune the `description:`.
 
@@ -67,6 +66,8 @@ One directory per case under `evals/`, each with `graders/*.md` (frontmatter `ty
 
 Every case keeps at least one outcome grader (not only `tool_used`), and the suite keeps at least one should-not-fire case. `babysit-pr` is the example: its cases are dry runs, since the eval sandbox has no network or `gh`.
 
+A skill with `disable-model-invocation: true` needs no should-not-fire case, because only the user can start it. Run its suite with `--ablation none` (see `skills/cdmon/evals/PLUGIN-EVAL.md`).
+
 ```bash
 claude plugin eval skills/<skill-name> --judge-model sonnet                  # full suite, with/without-skill Δ
 claude plugin eval skills/<skill-name> --case '01-*' --runs 1 --no-publish   # one quick case
@@ -81,8 +82,8 @@ An array of `{ "query": "...", "should_trigger": true|false }` objects. Include 
 ## Adding a New Skill
 
 1. Create `skills/<skill-name>/SKILL.md` with frontmatter and instructions.
-2. Create at least 2–3 functional test cases under `skills/<skill-name>/evals/`: case directories, `evals.json`, or both (see *Which eval format to use* above).
-3. Create `skills/<skill-name>/evals/trigger_eval.json` with a mix of positive and negative trigger examples — negative examples are especially important to prevent the skill from firing on superficially similar queries.
+2. Create at least 2–3 functional test cases under `skills/<skill-name>/evals/`, as case directories (see *Which eval format to use* above).
+3. Create `skills/<skill-name>/evals/trigger_eval.json` with a mix of positive and negative trigger examples — negative examples are especially important to prevent the skill from firing on superficially similar queries. Skip this step if the skill has `disable-model-invocation: true`.
 4. Create `skills/<skill-name>/.claude-plugin/plugin.json` with skill metadata.
 5. Run `ln -s ../../skills/<skill-name> .agents/skills/<skill-name>` and commit the symlink.
 6. Add an entry to `.claude-plugin/marketplace.json` under `plugins[]`.
