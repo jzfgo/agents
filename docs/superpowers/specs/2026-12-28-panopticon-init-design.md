@@ -1,6 +1,6 @@
 # `panopticon init`: Design
 
-**Date:** 2026-12-28 · **Issue:** JAV-446 (parent JAV-440) · **Status:** approach approved in conversation, document pending review
+**Date:** 2026-12-28 · **Issue:** JAV-446 (parent JAV-440) · **Status:** approved
 
 ## Why
 
