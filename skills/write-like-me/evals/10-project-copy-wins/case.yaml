@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: 10-project-copy-wins
+runs: 3
+context:
+  scaffold_script: scaffold.sh
+execution:
+  max_turns: 20
+  timeout_seconds: 180
+  allowed_tools: [Read, Glob, Grep, Skill]
+  prompt: |
+    estoy en un chat de mi proyecto de Claude «Mi voz»; los archivos del proyecto están en project-files/. escríbeme el correo para avisar al cliente de que el despliegue se retrasa hasta el jueves

@@ -84,6 +84,10 @@
     "should_trigger": true
   },
   {
+    "query": "te adjunto mi VOICE.md, escríbeme con él el correo para decirle al cliente que no llegamos al viernes",
+    "should_trigger": true
+  },
+  {
     "query": "draft the internal note about yesterday's outage — goes out to the whole team under my name",
     "should_trigger": true
   },

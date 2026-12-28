@@ -28,7 +28,7 @@ Skills are auto-discovered by any [AgentSkills-compatible](https://agentskills.i
 
 | Harness | Install |
 |---------|---------|
-| **Claude Code** | `claude mcp add javito-skills@git+https://github.com/jzfgo/agents.git` |
+| **Claude Code** | `/plugin install <skill> --marketplace jzfgo/agents` |
 | **OpenCode** | Add `"plugin": ["javito-skills@git+https://github.com/jzfgo/agents.git"]` to `opencode.json` |
 | **Antigravity** | Auto-discovered via `.agents/skills/` symlinks in this workspace; for every workspace, symlink `skills/<name>` into `~/.gemini/config/skills/` |
 | **Pi** | Auto-discovered via `.agents/skills/` symlinks |
