@@ -172,7 +172,9 @@ case "$harness" in
       echo '{}' > "$tmp/settings.json"
     fi
 
-    raw=$(jq -r '.statusLine.command // empty' "$tmp/settings.json")
+    # A statusLine that is not an object is foreign too, whatever it holds.
+    raw=$(jq -r '.statusLine | if type == "object" then .command // empty
+      elif . == null then empty else "(not an object)" end' "$tmp/settings.json")
     current=$(printf '%s' "$raw" | tr -d "\"'" | tr -s /)
     [ "$raw" = "$cmd" ] && current=$script
     # Ours only if it runs this folder's script, written with ~ or an absolute
@@ -186,7 +188,7 @@ case "$harness" in
           || conflict "$settings" "$(jq '.statusLine' "$tmp/settings.json")"
         # Keep the user's own keys, such as "padding". Only "enabled": false
         # changes, or the statusline they asked for would stay hidden.
-        jq --arg c "$cmd" '.statusLine = (.statusLine // {}) + {type: "command", command: $c}
+        jq --arg c "$cmd" '.statusLine |= (if type == "object" then . else {} end) + {type: "command", command: $c}
           | if .statusLine.enabled == false then .statusLine.enabled = true else . end' \
           "$tmp/settings.json" > "$tmp/new.json" ;;
     esac
@@ -283,7 +285,8 @@ case "$harness" in
     # Next to tui.<key> lines a [tui] header would define the table twice.
     [ "$dotted" -eq 0 ] || { sed '1s/^/tui./' "$tmp/snippet" > "$tmp/dotted"; mv "$tmp/dotted" "$tmp/snippet"; }
 
-    items() { grep -Eo "\"[^\"]*\"|'[^']*'" "$1" | sed "s/^'\(.*\)'\$/\"\1\"/" | tr '\n' ' '; }
+    # One item per line: no quoted item can hold a newline, so none passes for two.
+    items() { grep -Eo "\"[^\"]*\"|'[^']*'" "$1" | sed "s/^'\(.*\)'\$/\"\1\"/"; }
     # splice <first> <last>: put the snippet in place of those lines; with
     # <last> = <first> - 1 it goes before <first> and replaces nothing.
     splice() {

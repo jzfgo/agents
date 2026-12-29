@@ -125,6 +125,11 @@ for h in claude agy; do
   ok "$h replace backs up" 'cmp -s $S.bak $T/before'
   ok "$h uptodate after replace" 'inst $h --yes | grep -q "already up to date"'
   echo '{"statusLine":{"command":"other","enabled":false}}' > $S; inst $h --replace --yes >/dev/null; ok "$h replace turns it on" 'jq -e ".statusLine.enabled == true" $S >/dev/null'
+  for v in '"other"' "\"$c\"" '[]' false; do
+    echo "{\"statusLine\":$v,\"a\":1}" > $S; cp $S $T/before
+    inst $h --yes >/dev/null 2>&1; rc=$?; ok "$h statusLine $v is foreign" '[ $rc -eq 3 ] && cmp -s $S $T/before'
+    inst $h --replace --yes >/dev/null 2>&1; ok "$h replaces statusLine $v" '[ "$(jq -c . $S)" = "{\"statusLine\":{\"type\":\"command\",\"command\":\"$c\"},\"a\":1}" ]'
+  done
   echo '{"statusLine":{"padding":2}}' > $S; inst $h --yes >/dev/null; ok "$h keeps padding without a command" '[ "$(jq -c .statusLine $S)" = "{\"padding\":2,\"type\":\"command\",\"command\":\"$c\"}" ]'
 done
 # codex: status_line belongs in [tui]. The subtables around it are other tables, and one
@@ -163,8 +168,8 @@ a=${ours#*=}
 for c in "[tui]"$'\n'"\"status_line\" =$a" "tui.\"status_line\" =$a" "[tui]"$'\n'"status_line =${a//\"/\'}"; do
   printf '%s\n' "$c" > $X; ok "codex already ours: ${c%%=*}" 'inst codex --yes 2>&1 | grep -q "already up to date"'
 done
-# Close to ours but not ours: our names joined in fewer strings, and one item more.
-for c in "$(echo $ours | sed 's/", "/ /')" "${ours%]*}"$'"""extra"""]'; do
+# Close to ours but not ours: two names in one string, plain or with quotes inside, and one item more.
+for c in "$(echo $ours | sed 's/", "/ /')" "$(echo $ours | sed "s/\"hostname\", \"project-root\"/'hostname\" \"project-root'/")" "${ours%]*}"$'"""extra"""]'; do
   printf '[tui]\n%s\n' "$c" > $X; cp $X $T/before; inst codex --yes >/dev/null 2>&1; rc=$?; ok "codex not ours: $c" '[ $rc -eq 3 ] && cmp -s $X $T/before'
 done
 printf 'x = 1\n[tui]' > $X; inst codex --yes >/dev/null; ok "codex no final newline" '{ printf "x = 1\n[tui]\n"; printf "%s\n" "$ours"; } | cmp -s - $X'
