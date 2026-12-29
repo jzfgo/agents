@@ -218,13 +218,16 @@ M
   for i in 1 2 3 4 5 6; do $s $HOME/.gemini/statusline-github-usage.sh & done; wait; ok "late arrivals skip" '[ $(q) -eq 1 ]'
   fresh; on slow; r $A >/dev/null
   ok "render does not wait" '[ ! -e $C/statusline/github ]'; wait_idle; off slow
+  rm "$T/bin/mkdir"     # the checks below use the real one
   # A lock may be a file, or a directory from an older copy: a recent one blocks, an old one is cleared.
-  for make in touch /bin/mkdir; do
-    fresh; /bin/mkdir -p $C/statusline; L=$C/statusline/github.lock; $make $L
+  for make in touch mkdir; do
+    fresh; mkdir -p $C/statusline; L=$C/statusline/github.lock; $make $L
     $s $HOME/.gemini/statusline-github-usage.sh; ok "recent lock blocks ($make)" '[ $(q) -eq 0 ] && [ -e $L ]'
     touch -t 202001010000 $L
     $s $HOME/.gemini/statusline-github-usage.sh; ok "old lock is cleared ($make)" '[ $(q) -eq 1 ] && [ ! -e $L ]'
   done
+  fresh; L=$C/statusline/github.lock; mkdir -p $L; touch $L/keep; touch -t 202001010000 $L
+  $s $HOME/.gemini/statusline-github-usage.sh; ok "old lock with contents is kept" '[ $(q) -eq 0 ] && [ -e $L/keep ]'
   inst agy --no-github --yes >/dev/null; ok "after removal: two lines" '[ "$(printf %s "$IN" | $s $B | wc -l | tr -d " ")" = 1 ]'
   finish both $s
 fi

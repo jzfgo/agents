@@ -110,8 +110,11 @@ mkdir -p "$cache_dir" || exit 1
 # killed run, so it is cleared. The lock is a file made with noclobber, because the
 # mkdir of uutils (Ubuntu 26.04) can succeed for two processes at once. Older copies
 # of this script use a directory with the same name: each kind blocks the other.
+# rmdir and rm -f clear either kind, but never a directory with something in it.
+# Two sessions clearing at once may, rarely, remove a lock just taken. That costs at
+# most a repeated query, and a lock around the clearing could itself be left behind.
 lock="$cache_dir/github.lock"
-find "$lock" -maxdepth 0 -mmin +5 -exec rm -rf {} \; 2> /dev/null
+find "$lock" -maxdepth 0 -mmin +5 \( -exec rmdir {} \; -o -exec rm -f {} \; \) 2> /dev/null
 (set -C; : > "$lock") 2> /dev/null || exit 0
 trap 'rm -f "$lock"' EXIT
 trap 'exit 1' HUP INT TERM
