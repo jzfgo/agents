@@ -151,9 +151,13 @@ where the tool allows it.
 | import-linter | `ignored_imports` in the contract (`ignore_imports` before 2.18) | Fails until the line is removed |
 | dependency-cruiser 17 and 18 | `depcruise-baseline`, then `--ignore-known` | **Still passes**: regenerate the baseline |
 | knip 5 and 6 | `--max-issues <N>` | **Still passes**: lower N by hand. One finding can also replace another |
+| type-coverage 2 | `"typeCoverage": {"atLeast": <measured>}` in `package.json`, once the root cause is fixed | **Still passes**: raise it with `--update-if-higher`. Below 100, a few new `any` can also pass |
 | Suppression comments | Count them with `git grep` and compare with `-eq <N>` | Fails until N is lowered |
 
-- Tell the user how the count goes down, above all in the two rows where nothing
+- Tell the user how the count goes down, above all in the rows where nothing
   forces it.
+- For `type-coverage`, when one root cause explains most findings and is still in
+  the code, do not set the limit: leave the check pending until it is fixed, and
+  say so in the plan. How to set and prove the limit is in `references/tools.md`.
 - `git grep` sees only tracked files: `git add` the planted file to prove that
   check, then take it out of the index and the disk with `git rm -f <file>`.

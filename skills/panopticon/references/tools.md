@@ -148,6 +148,23 @@ missing, install it in a disposable clone, not in the user's checkout.
   size means the wrong tsconfig.
 - Group `--detail` by file and look for one root cause, such as an untyped
   `import.meta.env`. Do not mix runs with and without `--strict`.
+- To install it, fix that root cause first, then measure again and set
+  `typeCoverage.atLeast` in the `package.json` of the folder where it runs. If it
+  was measured with `--strict`, put `"strict": true` next to it: strict also counts
+  type assertions, so a limit from one mode is wrong in the other. Keep the same
+  `-p` and exclusions too.
+- `atLeast` must be a number: as a string (`"100"`) it never fails.
+- **Only 100 is exact.** The percentage is cut to two decimals and diluted by new
+  typed code, so below 100 some new `any` pass: with 82,070 identifiers and 22
+  `any`, a limit of 99.96 lets in 10 more. Say so in the plan. When few are left and
+  they are deliberate, `// type-coverage:ignore-next-line` on each allows 100, but it
+  edits the code.
+- To raise the limit, run it with `--update-if-higher`, by hand and not in CI.
+  **Never `--update`: it also lowers the limit.** With a new `any` it fails once,
+  writes the worse number, and passes the next time.
+- To prove it below 100, plant a file with enough `any` to go under the limit: one
+  may not be enough. The failure lists every `any`, old ones too, so look for the
+  planted file.
 
 ### Complexity against coverage
 

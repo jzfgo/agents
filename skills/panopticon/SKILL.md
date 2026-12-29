@@ -62,7 +62,8 @@ on a list.
   Compare `git status --short` before and after; clean up only what you made.
 - **A green result counts only after its scope check** (step 3).
 - **Report lists, not percentages.** A headline score mixes deliberate code
-  with real gaps.
+  with real gaps. This is about what the report says, not about a gate whose limit
+  is a percentage, such as `type-coverage`.
 
 A path narrows the audit to it. Without one, audit the whole repo;
 in a monorepo, treat each package with its own manifest as a separate stack.
@@ -185,6 +186,10 @@ Take the first row that applies:
   any number.
 - Propose a ratchet (a count that may only go down) only where a checker creates
   pressure and the count is not zero. Never propose a threshold for a diagnostic.
+- `type-coverage` is a gate, not a diagnostic: it takes seconds and passes or
+  fails, so with the type checker running in a gate it can be **Adopt**. Its limit
+  is set after the root cause is fixed, in the mode (`--strict` or not) that was
+  measured.
 
 ## 5. Report
 
