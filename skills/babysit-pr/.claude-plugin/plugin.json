@@ -1,5 +1,6 @@
 {
   "name": "babysit-pr",
+  "version": "1.0.0",
   "description": "Drive a GitHub PR to merge-ready: triage review comments, fix real issues, rebut false positives, fix CI, and loop on @claude re-reviews until a review of HEAD comes back clean",
   "author": {
     "name": "Javier Zapata",
