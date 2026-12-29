@@ -163,6 +163,10 @@ a=${ours#*=}
 for c in "[tui]"$'\n'"\"status_line\" =$a" "tui.\"status_line\" =$a" "[tui]"$'\n'"status_line =${a//\"/\'}"; do
   printf '%s\n' "$c" > $X; ok "codex already ours: ${c%%=*}" 'inst codex --yes 2>&1 | grep -q "already up to date"'
 done
+# Close to ours but not ours: our names joined in fewer strings, and one item more.
+for c in "$(echo $ours | sed 's/", "/ /')" "${ours%]*}"$'"""extra"""]'; do
+  printf '[tui]\n%s\n' "$c" > $X; cp $X $T/before; inst codex --yes >/dev/null 2>&1; rc=$?; ok "codex not ours: $c" '[ $rc -eq 3 ] && cmp -s $X $T/before'
+done
 printf 'x = 1\n[tui]' > $X; inst codex --yes >/dev/null; ok "codex no final newline" '{ printf "x = 1\n[tui]\n"; printf "%s\n" "$ours"; } | cmp -s - $X'
 for c in 'tui = { theme = "dark" }' $'[tui]\nstatus_line = [\n  "a",' $'s = """\nopen'; do
   printf '%s\n' "$c" > $X; cp $X $T/before; o=$(inst codex --replace --yes 2>&1); rc=$?; ok "codex refuses: $c" '[ $rc -eq 1 ] && [ -n "$o" ] && cmp -s $X $T/before'

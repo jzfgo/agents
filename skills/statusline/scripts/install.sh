@@ -239,7 +239,7 @@ case "$harness" in
             if (c == "\\" && ml == dq dq dq) i += 2
             else if (t == ml) { i += 3; while (substr(s, i, 1) == c) i++; ml = "" }
             else i++
-          } else if (t == dq dq dq || t == sq sq sq) { ml = t; i += 3 }
+          } else if (t == dq dq dq || t == sq sq sq) { ml = t; i += 3; out = out dq "(multi-line)" dq }
           else if (c == dq || c == sq) {
             for (j = i + 1; j <= n && substr(s, j, 1) != c; j++)
               if (c == dq && substr(s, j, 1) == "\\") j++
@@ -283,7 +283,7 @@ case "$harness" in
     # Next to tui.<key> lines a [tui] header would define the table twice.
     [ "$dotted" -eq 0 ] || { sed '1s/^/tui./' "$tmp/snippet" > "$tmp/dotted"; mv "$tmp/dotted" "$tmp/snippet"; }
 
-    items() { grep -Eo "\"[^\"]*\"|'[^']*'" "$1" | tr -d "\"'" | tr '\n' ' '; }
+    items() { grep -Eo "\"[^\"]*\"|'[^']*'" "$1" | sed "s/^'\(.*\)'\$/\"\1\"/" | tr '\n' ' '; }
     # splice <first> <last>: put the snippet in place of those lines; with
     # <last> = <first> - 1 it goes before <first> and replaces nothing.
     splice() {
