@@ -43,7 +43,7 @@ full SHA. Older audits give a short one, so there the full clone decides.
 
 - For a gate, read, do not run: confirm that CI still calls it and that its config
   was not loosened since the audit (`git diff <old> <new>` on the config files). If
-  debt was frozen, say whether the limit went down. In the tools that still pass
+  debt was frozen, say whether the limit was tightened. In the tools that still pass
   when debt goes away (see "Freezing debt" in `references/install.md`), say how to
   check whether it can be tightened.
 - The limit of `type-coverage` runs the other way: debt paid **raises** `atLeast`. A
