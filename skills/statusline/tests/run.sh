@@ -135,8 +135,10 @@ inst codex --yes >/dev/null; ok "codex adds status_line to [tui] only" 'cmp -s $
 ok "codex uptodate" 'inst codex --yes | grep -q "already up to date" && cmp -s $X $T/want'
 toml $'status_line = [\n  "other",\n]' > $X; cp $X $T/before
 inst codex --yes >/dev/null 2>&1; rc=$?; ok "codex foreign rc3" '[ $rc -eq 3 ] && cmp -s $X $T/before'
+o=$(inst codex --replace); ok "codex replace plan writes nothing" 'echo "$o" | grep -q "~ update config" && cmp -s $X $T/before'
 inst codex --replace --yes >/dev/null; ok "codex replaces status_line in [tui] only" 'cmp -s $X $T/want'; ok "codex replace backs up" 'cmp -s $X.bak $T/before'
 printf '[tui.after]\nx = 1\n' > $X; inst codex --yes >/dev/null; ok "codex adds a missing [tui]" '{ printf "[tui.after]\nx = 1\n\n"; cat $K/assets/codex/config.toml; } | cmp -s - $X'
+ok "codex uptodate after adding [tui]" 'inst codex --yes | grep -q "already up to date"'
 export HOME=$T/ns
 on noscope; o=$(inst claude --github 2>&1); rc=$?; off noscope; ok "scope warning rc0" '[ $rc -eq 0 ] && echo "$o" | grep -q "gh auth refresh -h github.com -s user" && echo "$o" | grep -q "change your GitHub profile"'
 on fail; o=$(inst claude --github 2>&1); off fail; ok "gh failure shown" 'echo "$o" | grep -q "HTTP 500"'
