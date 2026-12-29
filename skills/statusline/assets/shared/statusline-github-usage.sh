@@ -107,11 +107,13 @@ esac
 mkdir -p "$cache_dir" || exit 1
 
 # One refresh at a time across sessions. A lock older than 5 minutes was left by a
-# killed run, so it is cleared.
+# killed run, so it is cleared. The lock is a file made with noclobber, because the
+# mkdir of uutils (Ubuntu 26.04) can succeed for two processes at once. Older copies
+# of this script use a directory with the same name: each kind blocks the other.
 lock="$cache_dir/github.lock"
-find "$lock" -maxdepth 0 -mmin +5 -exec rmdir {} \; 2> /dev/null
-mkdir "$lock" 2> /dev/null || exit 0
-trap 'rmdir "$lock" 2> /dev/null' EXIT
+find "$lock" -maxdepth 0 -mmin +5 -exec rm -rf {} \; 2> /dev/null
+(set -C; : > "$lock") 2> /dev/null || exit 0
+trap 'rm -f "$lock"' EXIT
 trap 'exit 1' HUP INT TERM
 
 # One clock reading for everything, so a run across midnight stays consistent.
