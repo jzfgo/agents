@@ -63,7 +63,7 @@ one plan:
 | Files | Each file to add or edit, with the config to write |
 | Where it runs | The command, and the CI step that reaches it |
 | First | What must be fixed or settled before, such as uncommitted changes |
-| Debt | What will be frozen, how many findings, and how it goes down |
+| Debt | What will be frozen, how many findings, and how the limit is tightened |
 | Decisions | Broken dependency rules, existing cycles, anything left out |
 
 - Put the check in the existing lint command. **Then check that CI calls that
@@ -134,7 +134,7 @@ reason.
 ## 6. Hand over
 
 Leave the changes uncommitted. Say what was installed and where it runs, the
-result of each proof, what was frozen and how to lower it, and what stays pending
+result of each proof, what was frozen and how to tighten it, and what stays pending
 and why.
 
 ## Freezing debt
@@ -151,13 +151,13 @@ where the tool allows it.
 | import-linter | `ignored_imports` in the contract (`ignore_imports` before 2.18) | Fails until the line is removed |
 | dependency-cruiser 17 and 18 | `depcruise-baseline`, then `--ignore-known` | **Still passes**: regenerate the baseline |
 | knip 5 and 6 | `--max-issues <N>` | **Still passes**: lower N by hand. One finding can also replace another |
-| type-coverage 2 | `"typeCoverage": {"atLeast": <measured>}` in `package.json`, once the root cause is fixed | **Still passes**: raise it with `--update-if-higher`. Below 100, a few new `any` can also pass |
+| type-coverage 2 | `"typeCoverage": {"atLeast": <measured>}` in `package.json`, once the root cause is fixed | **Still passes**: raise it with the gate's own command plus `--update-if-higher`. Below 100, a few new `any` can also pass |
 | Suppression comments | Count them with `git grep` and compare with `-eq <N>` | Fails until N is lowered |
 
-- Tell the user how the count goes down, above all in the rows where nothing
+- Tell the user how to tighten the limit as debt goes away, above all in the rows where nothing
   forces it.
 - For `type-coverage`, when one root cause explains most findings and is still in
-  the code, do not set the limit: leave the check pending until it is fixed, and
-  say so in the plan. How to set and prove the limit is in `references/tools.md`.
+  the code, do not set the limit: leave the check pending until the user fixes
+  it, and say so in the plan. How to set and prove the limit is in `references/tools.md`.
 - `git grep` sees only tracked files: `git add` the planted file to prove that
   check, then take it out of the index and the disk with `git rm -f <file>`.
