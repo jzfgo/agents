@@ -116,9 +116,9 @@ groups, then ask once:
 - **Cheap** (seconds, static): list the packages that would be downloaded to
   the temporary directory and run.
 - **Expensive** (runs the test suite, once or many times): coverage, where one
-  run serves both complexity and diff coverage, and mutation testing, which includes repeating by hand the
-  survivors to report. Say what each costs, from the suite's real duration when
-  known.
+  run serves both complexity and diff coverage, and mutation testing, which
+  includes repeating by hand the survivors to report. Say what each costs, from
+  the suite's real duration when known.
 
 Before proposing anything that runs the tests, check what they touch. If they
 could reach a real database or service, say so and leave them out unless the

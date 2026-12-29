@@ -51,9 +51,12 @@ full SHA. Older audits give a short one, so there the full clone decides.
   100, say that some new `any` may have passed without failing it.
 - A diff coverage gate is loosened by a lower `--fail-under`, a new
   `--minimum-change`, `--exclude` or `--include`, on the command line or in its
-  config file, and by a coverage config that measures fewer files (`--cov`, `omit`,
-  `coverage.include`, `coverage.exclude`). Look hardest for the last one: it still
-  passes, because it skips the files that are missing without a word.
+  config file; by a CI step whose `if:` no longer matches PRs, or that gained
+  `continue-on-error`; and by a coverage config that measures less: `--cov`,
+  `source`, `include`, `omit`, `exclude_lines`, `exclude_also` or a removed
+  `include_namespace_packages` in coverage.py, `coverage.include` or
+  `coverage.exclude` in Vitest. Look hardest for the last kind: the gate still
+  passes, because it skips what is missing from the report without a word.
 - If the user named tools, take only those. For one that is not **Audit only**,
   give its verdict and what this mode does with it.
 - For mutation testing, **skip a module that cannot have changed**: `git diff
@@ -94,7 +97,9 @@ cost and the approval they wait for.
   `--compare-branch=<audited commit> --diff-range-notation=..`. With the default
   `...`, an audited commit that was squashed later also lists lines from before the
   audit. The lines it prints as missing are the result: skip `drift.py`, and read a
-  sample of them as step 5 says. Old lines edited since the audit are listed too.
+  sample of them as step 5 says. In the summary, count them all as **New** and put
+  `–` in the other columns. Old lines edited since the audit are among them, and
+  `diff-cover` cannot tell them apart: say so, and do not split them out.
 - Run as step 3 of `SKILL.md` says, from the same folder in each clone, so that
   paths match. **Each side needs its own scope check.** If one side does not pass,
   the tool is **not compared**.
