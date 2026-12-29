@@ -1,5 +1,5 @@
 #!/bin/bash
-# Tests for scope-check.py, crap.py, drift.py and stop-hook.sh. CI runs them on every PR.
+# Tests for scope-check.py, crap.py, drift.py, stop-hook.sh and new-deps.py. CI runs them on every PR.
 # Needs git and python3. Works in a temporary folder. Exits 1 if any check fails.
 
 K=$(cd "$(dirname "$0")/.." && pwd) || exit 1
@@ -213,5 +213,222 @@ check "hook: only the last 60 lines"         0 "60"                    long
 check "hook: spares work that is not the agent's" 2 "leave it and tell the user" hook "$idle" "$T/fails"
 from_sub() { (cd sub && hook "$idle" sh -c 'ls; exit 1'); }
 check "hook: runs from the git root"         2 "sub"                   from_sub
+cd "$T" || exit 1
+
+# new-deps.py: test in a fresh git repo with package.json, pyproject.toml and requirements.txt
+mkdir deps && cd deps && git init -q . && git config user.email t@t && git config user.name t || exit 1
+cat > package.json <<'J'
+{"name": "app", "dependencies": {"react": "19.0.0"}, "devDependencies": {"vitest": "3.0.0"}}
+J
+cat > pyproject.toml <<'T'
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "app"
+version = "0.1.0"
+dependencies = ["My_Pkg>=1.0", "httpx>=0.27"]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+extra = [{include-group = "dev"}]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+click = "^8.1"
+
+[tool.uv.sources]
+my-lib = { workspace = true }
+T
+cat > requirements.txt <<'R'
+# base requirements
+-r other.txt
+-e .
+requests==2.32.0 --hash=sha256:abc123
+R
+git add . && git commit -qm base || exit 1
+nd() { python3 "$K/scripts/new-deps.py" "$@"; }
+
+check "new-deps: clean repo" 0 "OK: no new dependencies (checked 3 manifest(s))" nd --base HEAD
+
+# package.json: added deps in dependencies and devDependencies, plus --approved
+cp package.json package.json.bak
+cat > package.json <<'J'
+{"name": "app", "dependencies": {"react": "19.0.0", "zod": "3.23.0"}, "devDependencies": {"vitest": "3.0.0", "knip": "5.0.0"}}
+J
+check "new-deps: package.json added dep blocks" 1 "BLOCKED: 2 new dependency(ies)" nd --base HEAD
+check "new-deps: package.json names manifest and deps" 1 $'| package.json | dependencies | zod | 3.23.0 |' nd --base HEAD
+check "new-deps: package.json names devDep" 1 $'| package.json | devDependencies | knip | 5.0.0 |' nd --base HEAD
+check "new-deps: --approved exits 0 and lists" 0 "APPROVED: 2 new dependency(ies)" nd --base HEAD --approved
+check "new-deps: --approved still prints table" 0 $'| package.json | dependencies | zod | 3.23.0 |' nd --base HEAD --approved
+mv package.json.bak package.json
+
+# package.json: version bump and workspace:* dep
+cp package.json package.json.bak
+cat > package.json <<'J'
+{"name": "app", "dependencies": {"react": "19.1.0", "@repo/ui": "workspace:*"}, "devDependencies": {"vitest": "3.0.0"}}
+J
+check "new-deps: bump and workspace:* pass" 0 "OK: no new dependencies (checked 3 manifest(s))" nd --base HEAD
+mv package.json.bak package.json
+
+# pyproject.toml: added deps across sections, include-group ignored, PEP 503 + uv workspace ignored
+cp pyproject.toml pyproject.toml.bak
+cat > pyproject.toml <<'T'
+[build-system]
+requires = ["hatchling>=1.25", "setuptools>=75"]
+build-backend = "hatchling.build"
+
+[project]
+name = "app"
+version = "0.1.0"
+dependencies = ["my-pkg>=1.0", "httpx>=0.27", "pydantic>=2.9", "my_lib"]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "ruff>=0.8"]
+extra = [{include-group = "dev"}]
+
+[tool.poetry.dependencies]
+python = "^3.12"
+click = "^8.1"
+rich = "^13.9"
+
+[tool.uv.sources]
+my-lib = { workspace = true }
+T
+out_py=$(nd --base HEAD 2>&1); got_py=$?
+if [ "$got_py" = "1" ] && [[ $out_py == *"| pyproject.toml | build-system.requires | setuptools |"* ]] && [[ $out_py == *"| pyproject.toml | project.dependencies | pydantic |"* ]] && [[ $out_py == *"| pyproject.toml | dependency-groups.dev | ruff |"* ]] && [[ $out_py == *"| pyproject.toml | tool.poetry.dependencies | rich |"* ]] && [[ $out_py != *"my-pkg"* ]] && [[ $out_py != *"my_lib"* ]]; then
+  echo "ok    new-deps: pyproject sections, PEP 503 and uv workspace"
+else
+  echo "FAIL  new-deps: pyproject sections, PEP 503 and uv workspace (exit $got_py)"; echo "$out_py"; rc=1
+fi
+mv pyproject.toml.bak pyproject.toml
+
+# requirements.txt and requirements/prod.txt
+mkdir -p requirements
+cp requirements.txt requirements.txt.bak
+cat > requirements.txt <<'R'
+# updated
+-r other.txt
+-e .
+requests==2.32.0 --hash=sha256:abc123
+flask==3.1.0
+R
+cat > requirements/prod.txt <<'R'
+gunicorn==23.0.0
+R
+out_req=$(nd --base HEAD 2>&1); got_req=$?
+if [ "$got_req" = "1" ] && [[ $out_req == *"| requirements.txt | requirements | flask | ==3.1.0 |"* ]] && [[ $out_req == *"| requirements/prod.txt | requirements | gunicorn | ==23.0.0 |"* ]]; then
+  echo "ok    new-deps: requirements.txt and requirements/*.txt"
+else
+  echo "FAIL  new-deps: requirements.txt and requirements/*.txt (exit $got_req)"; echo "$out_req"; rc=1
+fi
+mv requirements.txt.bak requirements.txt
+rm -rf requirements
+
+# newly created manifest under packages/sub/package.json and --exclude
+mkdir -p packages/sub
+echo '{"dependencies":{"lodash":"4.17.21"}}' > packages/sub/package.json
+check "new-deps: new manifest flags its dep" 1 $'| packages/sub/package.json | dependencies | lodash | 4.17.21 |' nd --base HEAD
+check "new-deps: --exclude skips fixture manifest" 0 "OK: no new dependencies (checked 3 manifest(s))" nd --base HEAD --exclude 'packages/*'
+rm -rf packages
+
+# renamed manifest with no new deps passes
+git mv requirements.txt requirements-base.txt
+check "new-deps: renamed manifest passes" 0 "OK: no new dependencies" nd --base HEAD
+git mv requirements-base.txt requirements.txt
+
+# explicit --head <ref> against a branch commit
+git checkout -qb feat
+echo '{"name": "app", "dependencies": {"react": "19.0.0", "axios": "1.7.0"}}' > package.json
+git add package.json && git commit -qm add-axios
+check "new-deps: explicit --head finds new dep" 1 $'| package.json | dependencies | axios | 1.7.0 |' nd --base HEAD~1 --head feat
+git checkout -q - && git branch -D feat >/dev/null
+
+# a rename that also adds a dependency
+git mv requirements.txt requirements-base.txt && echo 'flask==3.1.0' >> requirements-base.txt
+check "new-deps: rename plus new dep blocks" 1 "BLOCKED: 1 new dependency(ies)" nd --base HEAD
+git reset -q --hard
+
+# same name, other source. try_file FILE BASE HEAD: commit BASE, leave HEAD in the tree
+try_file() {
+  git reset -q --hard && printf '%s\n' "$2" > "$1" && git add "$1" && git commit -qm "$1" --allow-empty &&
+    printf '%s\n' "$3" > "$1" && nd --base HEAD
+}
+js() { try_file package.json "{\"dependencies\":{\"react\":\"$1\"}}" "{\"dependencies\":{\"react\":\"$2\"}}"; }
+req() { try_file requirements.txt "$1" "$2"; }
+py() { try_file pyproject.toml "$1" "$2"; }
+ok="OK: no new dependencies"
+check "new-deps: npm alias swap blocks"        1 "| react | npm:evil@1.0.0 |" js "19.0.0" "npm:evil@1.0.0"
+check "new-deps: scoped alias swap blocks"     1 "| react | npm:@evil/x@1 |"  js "npm:@ok/x@1" "npm:@evil/x@1"
+check "new-deps: github shorthand swap blocks" 1 "| react | evil/react |"     js "19.0.0" "evil/react"
+check "new-deps: git to registry blocks"       1 "| react | 19.0.0 |"         js "github:me/react" "19.0.0"
+check "new-deps: alias bump passes"            0 "$ok" js "npm:@ok/x@1" "npm:@ok/x@2"
+check "new-deps: git ref bump passes"          0 "$ok" js "github:me/react#v1" "github:me/react#v2"
+check "new-deps: range and catalog pass"       0 "$ok" js "^18 || ^19" "catalog:"
+check "new-deps: same name in other section"   1 "| devDependencies | react | npm:evil@1 |" \
+  try_file package.json '{"dependencies":{"react":"19"}}' '{"dependencies":{"react":"19"},"devDependencies":{"react":"npm:evil@1"}}'
+check "new-deps: PEP 508 URL swap blocks"      1 "| requests | @ https://evil/r.tgz |" req "requests==2.32.0" "requests @ https://evil/r.tgz"
+check "new-deps: PEP 508 git ref bump passes"  0 "$ok" req "x[a] @ git+ssh://git@h/o/x@v1" "x[a] @ git+ssh://git@h/o/x@rel/v2"
+check "new-deps: new index blocks, no token"   1 "| --extra-index-url | (package index) | https://***@evil/simple |" \
+  req "requests" $'--extra-index-url https://user:secret@evil/simple\nrequests'
+check "new-deps: short index option blocks"    1 "| --index-url | (package index) | https://evil/simple |" req "requests" $'-i https://evil/simple\nrequests'
+check "new-deps: same index passes"            0 "$ok" req $'--index-url=https://a:1@h/s\nx==1' $'-i https://a:2@h/s\nx==2'
+check "new-deps: remote -r include blocks"     1 "| --requirement | (included file) | https://evil/x.txt |" req "requests" $'requests\n-r https://evil/x.txt'
+check "new-deps: non-manifest include blocks"  1 "| --requirement | (included file) | extra.in |" req "requests" $'requests\n--requirement=extra.in'
+check "new-deps: include outside repo blocks"  1 "| --constraint | (included file) | ../requirements.txt |" req "requests" $'requests\n-c ../requirements.txt'
+with_inc() { # with_inc TARGET [ARGS]: include TARGET, a committed manifest, from requirements.txt
+  git reset -q --hard && mkdir -p "$(dirname "$1")" && echo flask > "$1" && echo requests > requirements.txt &&
+    git add . && git commit -qm "$1" --allow-empty && printf 'requests\n-r %s\n' "$1" > requirements.txt &&
+    nd --base HEAD "${@:2}"
+}
+check "new-deps: include of a read manifest passes" 0 "$ok" with_inc requirements/dev.txt
+check "new-deps: include left out by --exclude"     1 "| (included file) | requirements/dev.txt |" with_inc requirements/dev.txt --exclude 'requirements/*'
+check "new-deps: include left out by --path"        1 "| (included file) | requirements/dev.txt |" with_inc requirements/dev.txt --path requirements.txt
+git reset -q --hard && git rm -q requirements/dev.txt && git commit -qm "drop dev.txt"
+check "new-deps: known include passes"         0 "$ok" req $'-r other.txt\nx==1' $'--requirement ./other.txt\nx==2'
+P=$'[project]\nname = "a"\ndependencies = ["httpx>=0.27"]'
+check "new-deps: uv source swap blocks"        1 'https://evil/x' py "$P" "$P"$'\n[tool.uv.sources]\nhttpx = { git = "https://evil/x" }'
+check "new-deps: uv source rev bump passes"    0 "$ok" py "$P"$'\n[tool.uv.sources]\nhttpx = { git = "https://h/x", rev = "1" }' \
+  "$P"$'\n[tool.uv.sources]\nhttpx = { git = "https://h/x", rev = "2" }'
+check "new-deps: uv index blocks"              1 "| tool.uv.index | (package index) | https://evil/s |" py "$P" "$P"$'\n[[tool.uv.index]]\nurl = "https://evil/s"'
+check "new-deps: uv pip index blocks"          1 "| tool.uv.pip.extra-index-url | (package index) | https://evil/s |" py "$P" "$P"$'\n[tool.uv.pip]\nextra-index-url = ["https://evil/s"]'
+check "new-deps: poetry source blocks"         1 "| tool.poetry.source | (package index) |" py "$P" "$P"$'\n[[tool.poetry.source]]\nname = "e"\nurl = "https://evil/s"'
+check "new-deps: poetry group git swap blocks" 1 "| tool.poetry.group.dev.dependencies | rich |" \
+  py $'[tool.poetry.group.dev.dependencies]\nrich = "^13"' $'[tool.poetry.group.dev.dependencies]\nrich = { git = "https://evil/r" }'
+check "new-deps: optional-dependencies"        1 "| project.optional-dependencies.cli | typer |" py "$P" "$P"$'\n[project.optional-dependencies]\ncli = ["typer"]'
+check "new-deps: uv dev-dependencies"          1 "| tool.uv.dev-dependencies | mypy |" py "$P" "$P"$'\n[tool.uv]\ndev-dependencies = ["mypy"]'
+git reset -q --hard
+
+# from a subfolder: same result as from the root, and --path is relative to it
+mkdir -p web/ui && echo '{"dependencies":{"lodash":"4.17.21"}}' > web/package.json && git add web && git commit -qm web
+from_web() { (cd web && nd --base HEAD "$@"); }
+check "new-deps: clean from a subfolder" 0 "(checked 4 manifest(s))" from_web
+check "new-deps: --path from a subfolder" 0 "(checked 1 manifest(s))" from_web --path .
+ln -s "$PWD" "$T/deps-link"
+check "new-deps: --path through a symlink" 0 "(checked 1 manifest(s))" nd --base HEAD --path "$T/deps-link/web"
+echo '{"dependencies":{"lodash":"4.17.21","zod":"3"}}' > web/package.json
+check "new-deps: finds the dep from a subfolder" 1 "| web/package.json | dependencies | zod | 3 |" from_web
+check "new-deps: --path leaves out other folders" 0 "$ok" nd --base HEAD --path requirements.txt
+git reset -q --hard
+
+# error cases all exit 2 (even with --approved)
+check "new-deps: invalid --base exits 2" 2 "fetch-depth: 0" nd --base nonexistent-ref
+cp package.json package.json.bak
+echo '{not valid json' > package.json
+check "new-deps: malformed package.json exits 2" 2 "Malformed JSON" nd --base HEAD
+check "new-deps: malformed package.json with --approved exits 2" 2 "Malformed JSON" nd --base HEAD --approved
+mv package.json.bak package.json
+cp pyproject.toml pyproject.toml.bak
+echo '[broken' > pyproject.toml
+check "new-deps: malformed pyproject.toml exits 2" 2 "Malformed TOML" nd --base HEAD
+mv pyproject.toml.bak pyproject.toml
+
+mkdir "$T/empty-deps" && (
+  cd "$T/empty-deps" && git init -q . && git config user.email t@t && git config user.name t &&
+  touch README.md && git add README.md && git commit -qm init
+)
+check "new-deps: zero manifests exits 2" 2 "No manifests found" bash -c "cd '$T/empty-deps' && python3 '$K/scripts/new-deps.py' --base HEAD"
+
 cd "$T" || exit 1
 exit $rc

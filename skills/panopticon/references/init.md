@@ -48,6 +48,7 @@ whether git ignores their folders.
 | No import cycles | import-linter, `acyclic_siblings` | The linter's rule, else dependency-cruiser |
 | Boundaries the user declares | import-linter | dependency-cruiser |
 | Known vulnerabilities (only in CI) | pip-audit | `npm audit` / `pnpm audit` |
+| New dependencies in a PR (only in CI) | `scripts/new-deps.py` | `scripts/new-deps.py` |
 
 A script that no gate calls checks nothing: when only `build` runs `tsc`, put `tsc`
 in the lint command too. If the root `tsconfig.json` has `"files": []` and
@@ -67,6 +68,11 @@ the project and with its exact versions of the language and the compiler:
 A check that analysed 0 files, missed the violation or rejected the correct code is
 out until its command, config or version is fixed. If the user named tools, try only those.
 
+For `scripts/new-deps.py`, the trial in `$TMP` checks that
+`python3 "$SKILL/scripts/new-deps.py" --base HEAD` parses the repo's manifests
+(`checked N manifest(s)`), exits `1` when a fake package is added to the copy's
+manifest, and exits `0` with `--approved` while still listing it.
+
 **A finding in the project's own code is debt.** One or two left by the scaffold,
 such as an unused asset, go in the plan as something to fix first: propose the fix,
 and do not make it. More than that means the repo is not new: install nothing, name
@@ -83,7 +89,7 @@ say where each check runs:
 
 | Place | What runs |
 | --- | --- |
-| CI | The lint command, the tests if there are any, and the dependency audit. This is the real gate |
+| CI | The lint command, the tests if there are any, the dependency audit, and the new-dependency PR check. This is the real gate |
 | Git hook | The lint command, before a commit |
 | Agent Stop hook | The lint command, when there are uncommitted changes |
 
@@ -92,6 +98,12 @@ say where each check runs:
   `Makefile`) if there is none.
 - **The dependency audit runs only in CI**, as a step of its own, because it needs
   the network. Say that a new advisory can fail a PR that changed nothing.
+- **The new-dependency check runs only in CI on pull requests**, in its own
+  workflow (for example `.github/workflows/new-deps.yml`), using
+  `scripts/new-deps.py` copied from this skill (`references/tools.md`), blocking
+  until a reviewer adds the `deps-approved` label. Note that it must be required
+  in branch protection / rulesets to block merges, and that leaving
+  `deps-approved` on a PR also covers dependencies added in later pushes.
 - **No CI**: include a workflow for the platform of the git remote. With no remote
   yet, propose GitHub Actions and say that you assumed it. If the user declines the
   workflow, say that every gate can then be skipped.
@@ -110,7 +122,9 @@ go on, leaving out what only they can decide.
 
 ## 4. Install
 
-Follow step 4 of `references/install.md`. For the two hooks:
+Follow step 4 of `references/install.md`. Copy this skill's `scripts/new-deps.py`
+to `scripts/new-deps.py` (or the repo's scripts folder) and add its PR workflow
+(`references/tools.md`). For the two hooks:
 
 `lefthook.yml`:
 
