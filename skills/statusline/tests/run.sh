@@ -158,6 +158,11 @@ spelling 'tui.status_line in another table' $'[z]\ntui.status_line = ["decoy"]' 
 spelling '] in a string and a comment' $'[tui]\nstatus_line = [ # ]\n  "a]", # "b"]\n  \'c]\',\n]\nx = 1' $'[tui]\n@\nx = 1' ''
 spelling 'nested array before it' $'[tui]\nm = [\n  ["a"],\n]\nstatus_line = ["other"]\nx = 1' $'[tui]\nm = [\n  ["a"],\n]\n@\nx = 1' ''
 spelling 'header inside a string' $'s = """\n[tui]\nstatus_line = ["decoy"]\n"""\nx = 1' $'s = """\n[tui]\nstatus_line = ["decoy"]\n"""\nx = 1\n\n[tui]\n@' ''
+# Already ours, in another spelling: nothing to do, even without --replace.
+a=${ours#*=}
+for c in "[tui]"$'\n'"\"status_line\" =$a" "tui.\"status_line\" =$a" "[tui]"$'\n'"status_line =${a//\"/\'}"; do
+  printf '%s\n' "$c" > $X; ok "codex already ours: ${c%%=*}" 'inst codex --yes 2>&1 | grep -q "already up to date"'
+done
 printf 'x = 1\n[tui]' > $X; inst codex --yes >/dev/null; ok "codex no final newline" '{ printf "x = 1\n[tui]\n"; printf "%s\n" "$ours"; } | cmp -s - $X'
 for c in 'tui = { theme = "dark" }' $'[tui]\nstatus_line = [\n  "a",' $'s = """\nopen'; do
   printf '%s\n' "$c" > $X; cp $X $T/before; o=$(inst codex --replace --yes 2>&1); rc=$?; ok "codex refuses: $c" '[ $rc -eq 1 ] && [ -n "$o" ] && cmp -s $X $T/before'

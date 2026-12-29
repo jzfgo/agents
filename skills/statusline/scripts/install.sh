@@ -270,6 +270,7 @@ case "$harness" in
         }
       }
       { text = scan($0) }
+      grab && NR == first { sub(/^[^=]*=/, "", text) }   # a quoted key is not an item
       grab { print text > code; last = NR; if (depth <= 0 && ml == "") grab = 0 }
       END { print first + 0, last + 0, header + 0, dotted + 0, inline + 0, (depth != 0 || ml != "") }
     ' "$tmp/config.toml" > "$tmp/where"
@@ -282,7 +283,7 @@ case "$harness" in
     # Next to tui.<key> lines a [tui] header would define the table twice.
     [ "$dotted" -eq 0 ] || { sed '1s/^/tui./' "$tmp/snippet" > "$tmp/dotted"; mv "$tmp/dotted" "$tmp/snippet"; }
 
-    items() { grep -o '"[^"]*"' "$1" | tr '\n' ' '; }
+    items() { grep -Eo "\"[^\"]*\"|'[^']*'" "$1" | tr -d "\"'" | tr '\n' ' '; }
     # splice <first> <last>: put the snippet in place of those lines; with
     # <last> = <first> - 1 it goes before <first> and replaces nothing.
     splice() {
