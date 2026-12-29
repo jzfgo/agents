@@ -42,8 +42,8 @@ the report you used, with its commit and scope, in the plan.
 
 Run each tool to install on the current code, as in step 3 of `SKILL.md` and
 with the commands in `references/tools.md`: from outside the repo, with the
-report's version and config, and with its scope check. Do this even when the
-report's commit is `HEAD`.
+report's version and config, and with its scope check. For diff coverage, use the
+report's base commit too. Do this even when the report's commit is `HEAD`.
 
 Say what changed since the report. A tool whose verdict no longer holds leaves
 the plan. For dependency rules, a rule the code breaks now is not installed: name
@@ -73,6 +73,8 @@ one plan:
   that a new advisory can fail a PR that changed nothing, and that a CI step of
   its own is the alternative. This is a note, not a decision to wait for: use the
   lint command unless the user chooses the separate step.
+- Diff coverage is the exception to the lint command: it goes in CI, as a step after
+  the tests and only on PRs. See "Installing diff coverage" below.
 - A git or agent hook that calls the tool directly needs the same options as the
   script, or the two will disagree.
 - A deliberate finding needs an exception. Say in the plan what the exception
@@ -125,6 +127,8 @@ of packages it audited with the lockfile. For proof 3, run the same audit comman
 in `$TMP`, on a copy of both files with a known vulnerable version: it fails and
 names that package. Never put that version in the repo's own files.
 
+Diff coverage has its own proofs: see "Installing diff coverage" below.
+
 When a proof fails and the fix is in a file the plan does not name, such as
 `.gitignore`, stop and ask, even if the user approved the plan in advance. A check
 that fails a proof, when neither its config nor a change the user accepts can fix
@@ -161,3 +165,43 @@ where the tool allows it.
   it, and say so in the plan. How to set and prove the limit is in `references/tools.md`.
 - `git grep` sees only tracked files: `git add` the planted file to prove that
   check, then take it out of the index and the disk with `git rm -f <file>`.
+
+## Installing diff coverage
+
+Read "Diff coverage" in `references/tools.md` first. In GitHub Actions, in the job
+that runs the tests:
+
+    - uses: actions/checkout@<the version it already uses>
+      with:
+        fetch-depth: 0
+    # the tests, now writing the coverage report
+    - if: github.event_name == 'pull_request'
+      run: uvx diff-cover@<measured version> <report> --compare-branch="origin/$GITHUB_BASE_REF" --fail-under=<limit>
+
+- The plan names what this adds: the coverage provider if there is none, the
+  coverage config that includes files no test imports, the reporter that writes the
+  report (Vitest writes neither `cobertura` nor `lcov` by default), the full
+  checkout, and `uv` in the job if it is missing. In `.gitignore`, everything the run
+  leaves behind: the report and `.coverage` in Python, the `coverage/` folder in Vitest.
+- In a monorepo, use Cobertura. `lcov.info` works only with
+  `working-directory: <package>` in that step: from the root it passes on every PR
+  without measuring anything.
+- **The limit is the user's decision.** Propose 80 and say how many of the lines
+  measured in step 2 would have failed it. It freezes no debt: old uncovered
+  lines do not count until someone changes them.
+- Say in the plan that moving code to another file counts as changing it, and that
+  the check is a gate only if the branch rules require that job.
+
+It replaces the three proofs of step 5. Run the commands of the CI steps, with
+`GITHUB_BASE_REF` set to the base branch, and write the report again each time:
+
+1. `scripts/scope-check.py` says `OK` for the files in the report. A pass with no
+   changed lines proves nothing.
+2. Plant a source file that no test imports, in a **new folder**, and `git add` it.
+   It fails, and the output names that file at 0%.
+3. Add a test that covers it, and `git add` that too. It passes and names the file
+   with its coverage: "No lines with coverage information" is not a pass.
+4. Remove both with `git rm -f`, delete the planted folder (Python leaves a
+   `__pycache__` in it), and compare `git status --short` as in step 5.
+
+The workflow itself has not run until there is a PR: say so when handing over.

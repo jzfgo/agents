@@ -4,17 +4,17 @@ description: >-
   Audit an existing codebase's quality guardrails and decide, tool by tool,
   which deterministic checks are worth having: inventory the checks it already
   runs, measure what they miss (dead code, duplication, dependency rules,
-  complexity, mutation testing), and report adopt / audit only / discard with
-  evidence. The audit installs nothing; `/panopticon install` then installs what
-  it recommends, once approved, `/panopticon report` lists what got worse since,
-  and `/panopticon init` sets up the guardrails of a new project. Use when the
-  user says "panopticon", "audit our quality checks", "which linters or
-  guardrails should this repo have", "is knip / vulture / mutation testing worth
-  it here", or wants a baseline of a repo's technical debt or what changed since
-  the last one. Not for installing or configuring a check outside those commands,
-  not for scaffolding a project, not for fixing lint errors or failing CI, not
-  for reviewing a diff or PR, not for writing tests, and not for a security
-  review.
+  complexity, mutation testing, diff coverage), and report adopt / audit only /
+  discard with evidence. The audit installs nothing; `/panopticon install` then
+  installs what it recommends, once approved, `/panopticon report` lists what
+  got worse since, and `/panopticon init` sets up the guardrails of a new
+  project. Use when the user says "panopticon", "audit our quality checks",
+  "which linters or guardrails should this repo have", "is knip / vulture /
+  mutation testing worth it here", or wants a baseline of a repo's technical
+  debt or what changed since the last one. Not for installing or configuring a
+  check outside those commands, not for scaffolding a project, not for fixing
+  lint errors or failing CI, not for reviewing a diff or PR, not for writing
+  tests, and not for a security review.
 argument-hint: "[path] | install [tool...] | report [tool...] | init [tool...]"
 ---
 
@@ -63,7 +63,7 @@ on a list.
 - **A green result counts only after its scope check** (step 3).
 - **Report lists, not percentages.** A headline score mixes deliberate code
   with real gaps. This is about what the report says, not about a gate whose limit
-  is a percentage, such as `type-coverage`.
+  is a percentage, such as `type-coverage` or diff coverage.
 
 A path narrows the audit to it. Without one, audit the whole repo;
 in a monorepo, treat each package with its own manifest as a separate stack.
@@ -100,6 +100,7 @@ Then map the inventory on the catalogue:
 | Are declared dependencies right and safe? | deptry, pip-audit | knip, `npm audit` / `pnpm audit` |
 | Where is complex code that tests miss? | radon + coverage | ESLint `complexity` + coverage |
 | Would tests notice a wrong line? | mutmut | Stryker |
+| Do tests run the lines a PR changes? | coverage + diff-cover | coverage + diff-cover |
 
 A question an existing gate answers is **already covered**: do not measure it
 again and do not recommend a second tool for it. Running the installed gate once
@@ -114,10 +115,10 @@ groups, then ask once:
 
 - **Cheap** (seconds, static): list the packages that would be downloaded to
   the temporary directory and run.
-- **Expensive** (runs the test suite, once or many times): coverage for
-  complexity, and mutation testing, which includes repeating by hand the
-  survivors to report. Say what each costs, from the suite's real duration when
-  known.
+- **Expensive** (runs the test suite, once or many times): coverage, where one
+  run serves both complexity and diff coverage, and mutation testing, which
+  includes repeating by hand the survivors to report. Say what each costs, from
+  the suite's real duration when known.
 
 Before proposing anything that runs the tests, check what they touch. If they
 could reach a real database or service, say so and leave them out unless the
@@ -190,6 +191,14 @@ Take the first row that applies:
   fails, so with the type checker running in a gate it can be **Adopt**. Its limit
   is set after the root cause is fixed, in the mode (`--strict` or not) that was
   measured.
+- Diff coverage is a gate too, although it needs the tests: it reads the report of
+  a run that CI already pays for. It is **Adopt**, as a CI step of its own on PRs
+  and never in the lint command, when CI runs the tests on PRs, the report passes
+  its scope check, and the sampled uncovered lines are real gaps. When most of them
+  are code that only end-to-end tests run, **Discard**. When the suite is too slow
+  or unreliable for every PR, or CI does not run it, **Audit only**. A service that
+  already fails PRs on it, such as Codecov's patch status, makes it **Already
+  covered**.
 
 ## 5. Report
 
