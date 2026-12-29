@@ -190,7 +190,7 @@ fi
 for h in claude agy; do inst $h --github --yes >/dev/null; done
 P="$T/with space/cfg"; inst claude --config-dir "$P" --github --yes >/dev/null
 # a refresh is over once the attempt has the current fake time and the lock is gone
-wait_idle() { for i in $(seq 200); do [ "$(cat $C/statusline/github.attempt 2>/dev/null)" = "$(cat $FAKE/now)" ] && [ ! -d $C/statusline/github.lock ] && return; sleep .05; done; echo "TIMEOUT refresh"; fail=$((fail+1)); }
+wait_idle() { for i in $(seq 200); do [ "$(cat $C/statusline/github.attempt 2>/dev/null)" = "$(cat $FAKE/now)" ] && [ ! -e $C/statusline/github.lock ] && return; sleep .05; done; echo "TIMEOUT refresh"; fail=$((fail+1)); }
 fresh() { C=$(mktemp -d "$T/cache.XXXXXX") || exit 1; export XDG_CACHE_HOME=$C; off log; }
 r() { printf %s "$IN" | $s "$1" 2>$T/err | sed $'s/\033\\[[0-9;]*m//g' | sed -n 3p; }
 q() { grep -c billing/usage $FAKE/log; }
@@ -202,6 +202,15 @@ chk() { if [ "${o#* }" = "$2" ] && [ ! -s $T/err ]; then pass=$((pass+1)); else 
 
 if [ "$1" = both ]; then
   A=$HOME/.claude/statusline-command.sh; B=$HOME/.gemini/statusline-command.sh
+  # Like the mkdir of uutils (Ubuntu 26.04): two at once can both succeed. The lock
+  # must not depend on it.
+  cat > "$T/bin/mkdir" <<'M'
+#!/bin/sh
+[ "$1" = -p ] && exec /bin/mkdir "$@"
+[ -e "$1" ] && exit 1
+sleep .3; /bin/mkdir "$1" 2>/dev/null || [ -d "$1" ]
+M
+  chmod +x "$T/bin/mkdir"
   fresh; on slow
   for i in 1 2 3 4 5; do for d in $A $B; do printf %s "$IN" | $s $d >/dev/null & done; done; wait
   wait_idle; off slow; ok "one refresh for 10 renders ($(q))" '[ $(q) -eq 1 ]'
@@ -209,6 +218,16 @@ if [ "$1" = both ]; then
   for i in 1 2 3 4 5 6; do $s $HOME/.gemini/statusline-github-usage.sh & done; wait; ok "late arrivals skip" '[ $(q) -eq 1 ]'
   fresh; on slow; r $A >/dev/null
   ok "render does not wait" '[ ! -e $C/statusline/github ]'; wait_idle; off slow
+  rm "$T/bin/mkdir"     # the checks below use the real one
+  # A lock may be a file, or a directory from an older copy: a recent one blocks, an old one is cleared.
+  for make in touch mkdir; do
+    fresh; mkdir -p $C/statusline; L=$C/statusline/github.lock; $make $L
+    $s $HOME/.gemini/statusline-github-usage.sh; ok "recent lock blocks ($make)" '[ $(q) -eq 0 ] && [ -e $L ]'
+    touch -t 202001010000 $L
+    $s $HOME/.gemini/statusline-github-usage.sh; ok "old lock is cleared ($make)" '[ $(q) -eq 1 ] && [ ! -e $L ]'
+  done
+  fresh; L=$C/statusline/github.lock; mkdir -p $L; touch $L/keep; touch -t 202001010000 $L
+  $s $HOME/.gemini/statusline-github-usage.sh; ok "old lock with contents is kept" '[ $(q) -eq 0 ] && [ -e $L/keep ]'
   inst agy --no-github --yes >/dev/null; ok "after removal: two lines" '[ "$(printf %s "$IN" | $s $B | wc -l | tr -d " ")" = 1 ]'
   finish both $s
 fi
