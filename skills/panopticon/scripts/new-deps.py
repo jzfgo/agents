@@ -239,12 +239,16 @@ def _add_index_tables(deps: dict[DepKey, DepEntry], section: str, tables: Any) -
 
 
 def _add_include(
-    deps: dict[DepKey, DepEntry], path: str, option: str, target: str
+    deps: dict[DepKey, DepEntry],
+    path: str,
+    option: str,
+    target: str,
+    scanned: set[str],
 ) -> None:
-    """Record a -r or -c target, unless it is a manifest this check reads anyway."""
+    """Record a -r or -c target, unless this run reads that file anyway."""
     if "://" not in target:
         target = os.path.normpath(os.path.join(os.path.dirname(path), target))
-        if is_manifest(target) and not target.startswith(("../", "/")):
+        if target in scanned:
             return
     _add_dep(deps, f"include {option}", option, "(included file)", target, target)
 
@@ -550,7 +554,9 @@ def _is_local_path(value: str) -> bool:
     return value == "." or value.startswith(LOCAL_PATH_PREFIXES)
 
 
-def parse_requirements_txt(path: str, content: str) -> dict[DepKey, DepEntry]:
+def parse_requirements_txt(
+    path: str, content: str, scanned: set[str]
+) -> dict[DepKey, DepEntry]:
     deps: dict[DepKey, DepEntry] = {}
     for raw_line in _join_continuations(content):
         line = COMMENT_RE.sub("", raw_line).strip()
@@ -568,7 +574,7 @@ def parse_requirements_txt(path: str, content: str) -> dict[DepKey, DepEntry]:
                 _add_index(deps, INDEX_OPT_NAMES.get(option, option), url.strip("\"'"))
             for option, target in INCLUDE_OPT_RE.findall(line):
                 option = INCLUDE_OPT_NAMES.get(option, option)
-                _add_include(deps, path, option, target.strip("\"'"))
+                _add_include(deps, path, option, target.strip("\"'"), scanned)
             continue
         else:
             line = INLINE_OPT_RE.sub("", line).strip()
@@ -579,13 +585,15 @@ def parse_requirements_txt(path: str, content: str) -> dict[DepKey, DepEntry]:
     return deps
 
 
-def parse_manifest(path: str, content: str, label: str) -> dict[DepKey, DepEntry]:
+def parse_manifest(
+    path: str, content: str, label: str, scanned: set[str]
+) -> dict[DepKey, DepEntry]:
     name = PurePosixPath(path).name
     if name == "package.json":
         return parse_package_json(path, content, label)
     if name == "pyproject.toml":
         return parse_pyproject_toml(path, content, label)
-    return parse_requirements_txt(path, content)
+    return parse_requirements_txt(path, content, scanned)
 
 
 def _escape_cell(value: str) -> str:
@@ -662,10 +670,12 @@ def main(argv: list[str] | None = None) -> int:
                 if args.head is not None
                 else read_worktree_file(path)
             )
-            head_deps = parse_manifest(path, head_content, "head")
+            head_deps = parse_manifest(path, head_content, "head", head_manifests)
             if old_path in base_manifests:
                 base_content = read_ref_file(merge_base, old_path)
-                base_deps = parse_manifest(old_path, base_content, "base")
+                base_deps = parse_manifest(
+                    old_path, base_content, "base", base_manifests
+                )
             else:
                 base_deps = {}
             for key, (section, display_name, spec) in head_deps.items():

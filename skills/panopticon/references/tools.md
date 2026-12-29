@@ -241,8 +241,9 @@ production from development dependencies. It sends package names to the registry
   `npm:` alias, a URL, a git repository, a uv or Poetry source, another index.
   So does a new package index (`--index-url`, `--extra-index-url`,
   `--find-links`, and the uv and Poetry equivalents), and a new `-r` or `-c`
-  include of a URL or of a file that is not a supported manifest. A version bump, or a new
-  ref of the same git repository, does not.
+  include of a URL or of a file this run does not read, such as one left out by
+  `--path` or `--exclude`. A version bump, or a new ref of the same git
+  repository, does not.
 - Scope: it checks the whole repo from any folder and prints
   `checked N manifest(s)`. Compare `N` against the repo's real
   manifests. Exit `2` means zero manifests found, a malformed or unreadable
@@ -304,8 +305,8 @@ jobs:
   hostile contributor (CODEOWNERS on both files narrows that); and it checks
   declared manifest dependencies, not transitive lockfile updates from bumping
   an existing package, nor `overrides`, `resolutions`, pnpm catalogs, uv
-  `override-dependencies`, later edits to an included file that is not a
-  supported manifest, or index settings in `.npmrc`, `uv.toml` and `pip.conf`.
+  `override-dependencies`, later edits to an included file that the run
+  does not read, or index settings in `.npmrc`, `uv.toml` and `pip.conf`.
 - With a merge queue, a required check must also report on `merge_group`, which
   this workflow does not listen to: add that trigger and let the job pass there,
   since the PR was already checked and a `merge_group` event carries no labels.

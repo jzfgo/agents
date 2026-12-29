@@ -377,7 +377,15 @@ check "new-deps: same index passes"            0 "$ok" req $'--index-url=https:/
 check "new-deps: remote -r include blocks"     1 "| --requirement | (included file) | https://evil/x.txt |" req "requests" $'requests\n-r https://evil/x.txt'
 check "new-deps: non-manifest include blocks"  1 "| --requirement | (included file) | extra.in |" req "requests" $'requests\n--requirement=extra.in'
 check "new-deps: include outside repo blocks"  1 "| --constraint | (included file) | ../requirements.txt |" req "requests" $'requests\n-c ../requirements.txt'
-check "new-deps: include of a manifest passes" 0 "$ok" req "requests" $'requests\n-r requirements/dev.txt'
+with_inc() { # with_inc TARGET [ARGS]: include TARGET, a committed manifest, from requirements.txt
+  git reset -q --hard && mkdir -p "$(dirname "$1")" && echo flask > "$1" && echo requests > requirements.txt &&
+    git add . && git commit -qm "$1" --allow-empty && printf 'requests\n-r %s\n' "$1" > requirements.txt &&
+    nd --base HEAD "${@:2}"
+}
+check "new-deps: include of a read manifest passes" 0 "$ok" with_inc requirements/dev.txt
+check "new-deps: include left out by --exclude"     1 "| (included file) | requirements/dev.txt |" with_inc requirements/dev.txt --exclude 'requirements/*'
+check "new-deps: include left out by --path"        1 "| (included file) | requirements/dev.txt |" with_inc requirements/dev.txt --path requirements.txt
+git reset -q --hard && git rm -q requirements/dev.txt && git commit -qm "drop dev.txt"
 check "new-deps: known include passes"         0 "$ok" req $'-r other.txt\nx==1' $'--requirement ./other.txt\nx==2'
 P=$'[project]\nname = "a"\ndependencies = ["httpx>=0.27"]'
 check "new-deps: uv source swap blocks"        1 'https://evil/x' py "$P" "$P"$'\n[tool.uv.sources]\nhttpx = { git = "https://evil/x" }'
