@@ -43,9 +43,12 @@ full SHA. Older audits give a short one, so there the full clone decides.
 
 - For a gate, read, do not run: confirm that CI still calls it and that its config
   was not loosened since the audit (`git diff <old> <new>` on the config files). If
-  debt was frozen, say whether the limit went down. In the tools that still pass
+  debt was frozen, say whether the limit was tightened. In the tools that still pass
   when debt goes away (see "Freezing debt" in `references/install.md`), say how to
-  check whether it can be lowered.
+  check whether it can be tightened.
+- The limit of `type-coverage` runs the other way: debt paid **raises** `atLeast`. A
+  lower one, or `"strict": true` removed, is a loosened gate, never progress. Below
+  100, say that some new `any` may have passed without failing it.
 - If the user named tools, take only those. For one that is not **Audit only**,
   give its verdict and what this mode does with it.
 - For mutation testing, **skip a module that cannot have changed**: `git diff
@@ -132,7 +135,7 @@ Audit <file>, commit <old> → <new> · <date>
 - Gone: fixed, moved, or removed with its code
 
 ## Gates
-Any that CI no longer runs or that was loosened, and frozen debt that can go down
+Any that CI no longer runs or that was loosened, and frozen limits that can be tightened
 
 ## Not compared
 What, why, and what it would take. Modules skipped because nothing changed

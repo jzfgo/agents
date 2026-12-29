@@ -84,7 +84,7 @@ An array of `{ "query": "...", "should_trigger": true|false }` objects. Include 
 1. Create `skills/<skill-name>/SKILL.md` with frontmatter and instructions.
 2. Create at least 2–3 functional test cases under `skills/<skill-name>/evals/`, as case directories (see *Which eval format to use* above).
 3. Create `skills/<skill-name>/evals/trigger_eval.json` with a mix of positive and negative trigger examples — negative examples are especially important to prevent the skill from firing on superficially similar queries. Skip this step if the skill has `disable-model-invocation: true`.
-4. Create `skills/<skill-name>/.claude-plugin/plugin.json` with skill metadata.
+4. Create `skills/<skill-name>/.claude-plugin/plugin.json` with skill metadata and `"version": "1.0.0"`.
 5. Run `ln -s ../../skills/<skill-name> .agents/skills/<skill-name>` and commit the symlink.
 6. Add an entry to `.claude-plugin/marketplace.json` under `plugins[]`.
 7. Add a row to the `## Skills` table in `README.md`.
@@ -99,7 +99,15 @@ An array of `{ "query": "...", "should_trigger": true|false }` objects. Include 
 
 ### Claude Code
 
-Each skill directory must contain `.claude-plugin/plugin.json` with `name`, `description`, `author`, `homepage`, `license`, and `keywords`.
+Each skill directory must contain `.claude-plugin/plugin.json` with `name`, `version`, `description`, `author`, `homepage`, `license`, and `keywords`.
+
+Raise `version` in every PR that changes what an installed skill reads or runs, since Claude Code only updates an installed plugin when its version changes:
+
+- **Major**: something that worked for the user stops working, such as a skill that no longer starts by itself.
+- **Minor**: it can do something new.
+- **Patch**: a fix, or clearer instructions for what it already did.
+
+Changes only to evals, tests, comments, formatting, the README, or the other fields of `plugin.json` and `marketplace.json` do not raise it.
 
 The repo root `.claude-plugin/marketplace.json` lists every skill under `plugins[]`. When adding a new skill, add an entry:
 
