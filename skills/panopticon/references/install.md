@@ -42,8 +42,8 @@ the report you used, with its commit and scope, in the plan.
 
 Run each tool to install on the current code, as in step 3 of `SKILL.md` and
 with the commands in `references/tools.md`: from outside the repo, with the
-report's version and config, and with its scope check. Do this even when the
-report's commit is `HEAD`.
+report's version and config, and with its scope check. For diff coverage, use the
+report's base commit too. Do this even when the report's commit is `HEAD`.
 
 Say what changed since the report. A tool whose verdict no longer holds leaves
 the plan. For dependency rules, a rule the code breaks now is not installed: name
@@ -179,8 +179,13 @@ that runs the tests:
       run: uvx diff-cover@<measured version> <report> --compare-branch="origin/$GITHUB_BASE_REF" --fail-under=<limit>
 
 - The plan names what this adds: the coverage provider if there is none, the
-  coverage config that includes files no test imports, the report in `.gitignore`,
-  the full checkout, and `uv` in the job if it is missing.
+  coverage config that includes files no test imports, the reporter that writes the
+  report (Vitest writes neither `cobertura` nor `lcov` by default), the full
+  checkout, and `uv` in the job if it is missing. In `.gitignore`, everything the run
+  leaves behind: the report and `.coverage` in Python, the `coverage/` folder in Vitest.
+- In a monorepo, use Cobertura. `lcov.info` works only with
+  `working-directory: <package>` in that step: from the root it passes on every PR
+  without measuring anything.
 - **The limit is the user's decision.** Propose 80 and say how many of the lines
   measured in step 2 would have failed it. It freezes no debt: old uncovered
   lines do not count until someone changes them.
@@ -196,6 +201,7 @@ It replaces the three proofs of step 5. Run the commands of the CI steps, with
    It fails, and the output names that file at 0%.
 3. Add a test that covers it, and `git add` that too. It passes and names the file
    with its coverage: "No lines with coverage information" is not a pass.
-4. Remove both with `git rm -f`, and compare `git status --short` as in step 5.
+4. Remove both with `git rm -f`, delete the planted folder (Python leaves a
+   `__pycache__` in it), and compare `git status --short` as in step 5.
 
 The workflow itself has not run until there is a PR: say so when handing over.

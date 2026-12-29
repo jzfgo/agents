@@ -224,6 +224,9 @@ reads the report of any language: Cobertura XML or `lcov.info`. Checked with 12.
 
     uvx diff-cover@12.1.0 <report> --compare-branch=<base> --fail-under=80
 
+- When complexity is measured too, one run writes both reports: pass both
+  `--cov-report=json:...` and `--cov-report=xml:...`, or in Vitest both
+  `--coverage.reporter=json` and `--coverage.reporter=cobertura`.
 - In an audit there is no PR to measure. Take as `<base>` a commit from some weeks
   ago: one run of the suite lists the lines added since then that no test runs
   today. Read a sample of them in the code, as with any other finding.
@@ -280,6 +283,7 @@ For report mode. Run each tool from the same folder in both clones.
 | Stryker | `stryker` | `reports/mutation/mutation.json`, with `json` in `reporters` |
 | jscpd | `jscpd` | `jscpd-report.json` |
 | Complexity against coverage | `crap` | What `crap.py` prints, saved to a file |
+| Diff coverage | none | It compares by itself: see step 4 of `references/report.md` |
 | mutmut, type-coverage, others | `lines` | One `file<TAB>finding` per line, with no line numbers and no absolute paths |
 
 type-coverage prints absolute paths, which differ between clones, and positions,

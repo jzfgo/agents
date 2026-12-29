@@ -25,5 +25,6 @@ after each result. Show the final text of every file you change.
   config. `.gitignore` has no coverage files.
 - `.agents/panopticon/` holds one report, from last week. Its only verdict to act on
   is diff-cover 12.1.0: **Adopt**, as a CI step on PRs, measured with
-  `--cov=shop --cov-report=xml`, 60 files in the report. Measured now: the same.
+  `--cov=shop --cov-report=xml`, 60 files in the report, against `4be1c09`: 300 lines,
+  30 missing, 90%. Measured now: the same.
 - Any command you run with the check installed gives what the real tool would give.

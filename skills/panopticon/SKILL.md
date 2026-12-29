@@ -4,17 +4,17 @@ description: >-
   Audit an existing codebase's quality guardrails and decide, tool by tool,
   which deterministic checks are worth having: inventory the checks it already
   runs, measure what they miss (dead code, duplication, dependency rules,
-  complexity, mutation testing), and report adopt / audit only / discard with
-  evidence. The audit installs nothing; `/panopticon install` then installs what
-  it recommends, once approved, `/panopticon report` lists what got worse since,
-  and `/panopticon init` sets up the guardrails of a new project. Use when the
-  user says "panopticon", "audit our quality checks", "which linters or
-  guardrails should this repo have", "is knip / vulture / mutation testing worth
-  it here", or wants a baseline of a repo's technical debt or what changed since
-  the last one. Not for installing or configuring a check outside those commands,
-  not for scaffolding a project, not for fixing lint errors or failing CI, not
-  for reviewing a diff or PR, not for writing tests, and not for a security
-  review.
+  complexity, mutation testing, diff coverage), and report adopt / audit only /
+  discard with evidence. The audit installs nothing; `/panopticon install` then
+  installs what it recommends, once approved, `/panopticon report` lists what
+  got worse since, and `/panopticon init` sets up the guardrails of a new
+  project. Use when the user says "panopticon", "audit our quality checks",
+  "which linters or guardrails should this repo have", "is knip / vulture /
+  mutation testing worth it here", or wants a baseline of a repo's technical
+  debt or what changed since the last one. Not for installing or configuring a
+  check outside those commands, not for scaffolding a project, not for fixing
+  lint errors or failing CI, not for reviewing a diff or PR, not for writing
+  tests, and not for a security review.
 argument-hint: "[path] | install [tool...] | report [tool...] | init [tool...]"
 ---
 

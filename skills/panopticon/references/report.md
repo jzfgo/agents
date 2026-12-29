@@ -36,7 +36,7 @@ full SHA. Older audits give a short one, so there the full clone decides.
 
 | Verdict in the audit | Do |
 | --- | --- |
-| **Audit only** | Measure it on both commits, with the audit's scope |
+| **Audit only** | Measure it on both commits, with the audit's scope. Diff coverage: only on the new one (step 4) |
 | **Adopt**, or **Covered, with gaps** | If it is installed, treat it as a gate. If not, say so in one line, with `/panopticon install` |
 | **Already covered** | Treat it as a gate |
 | **Discard**, **Not measured** | Leave it out |
@@ -49,6 +49,11 @@ full SHA. Older audits give a short one, so there the full clone decides.
 - The limit of `type-coverage` runs the other way: debt paid **raises** `atLeast`. A
   lower one, or `"strict": true` removed, is a loosened gate, never progress. Below
   100, say that some new `any` may have passed without failing it.
+- A diff coverage gate is loosened by a lower `--fail-under`, a new
+  `--minimum-change`, `--exclude` or `--include`, on the command line or in its
+  config file, and by a coverage config that measures fewer files (`--cov`, `omit`,
+  `coverage.include`, `coverage.exclude`). Look hardest for the last one: it still
+  passes, because it skips the files that are missing without a word.
 - If the user named tools, take only those. For one that is not **Audit only**,
   give its verdict and what this mode does with it.
 - For mutation testing, **skip a module that cannot have changed**: `git diff
@@ -63,9 +68,9 @@ full SHA. Older audits give a short one, so there the full clone decides.
 ## 3. Agree on the cost
 
 Run the cheap tools without asking. For the ones that run the tests, say how many
-runs each needs (two per module or suite, one per commit) and how long that takes,
-from the times in the audit, and ask once. Check first what the tests touch, as in
-step 2 of `SKILL.md`: they now run on an old commit too.
+runs each needs (two per module or suite, one per commit; diff coverage needs only
+one) and how long that takes, from the times in the audit, and ask once. Check first
+what the tests touch, as in step 2 of `SKILL.md`: they now run on an old commit too.
 
 If the user's request already approved running the tests, go on. With nobody to
 answer, compare the cheap tools and list the rest as **not compared**, with their
@@ -84,6 +89,12 @@ cost and the approval they wait for.
   config, write it once, use it on both sides, and include it in the drift report.
 - Compare the old commit's result with the figures in the audit. They should agree;
   if they do not, find out what differs (usually the scope or the tests) or say so.
+- **Diff coverage needs one run, on the new commit**, since it compares by itself.
+  Write the coverage report there, check its scope, and run `diff-cover` with
+  `--compare-branch=<audited commit> --diff-range-notation=..`. With the default
+  `...`, an audited commit that was squashed later also lists lines from before the
+  audit. The lines it prints as missing are the result: skip `drift.py`, and read a
+  sample of them as step 5 says. Old lines edited since the audit are listed too.
 - Run as step 3 of `SKILL.md` says, from the same folder in each clone, so that
   paths match. **Each side needs its own scope check.** If one side does not pass,
   the tool is **not compared**.

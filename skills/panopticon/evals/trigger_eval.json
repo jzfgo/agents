@@ -11,6 +11,8 @@
   {"query": "¿ha empeorado la deuda técnica desde la última auditoría de panopticon?", "should_trigger": true},
   {"query": "/panopticon init", "should_trigger": true},
   {"query": "monta los guardarraíles de panopticon en este proyecto recién creado", "should_trigger": true},
+  {"query": "is it worth failing our PRs on the coverage of the changed lines? measure it", "should_trigger": true},
+  {"query": "why is the Codecov patch check red on my PR?", "should_trigger": false},
   {"query": "add knip to our lint script", "should_trigger": false},
   {"query": "scaffold a new Vite project with TypeScript", "should_trigger": false},
   {"query": "init a new git repo here", "should_trigger": false},
