@@ -172,7 +172,9 @@ case "$harness" in
       echo '{}' > "$tmp/settings.json"
     fi
 
-    raw=$(jq -r '.statusLine.command // empty' "$tmp/settings.json")
+    # A statusLine that is not an object is foreign too, whatever it holds.
+    raw=$(jq -r '.statusLine | if type == "object" then .command // empty
+      elif . == null then empty else "(not an object)" end' "$tmp/settings.json")
     current=$(printf '%s' "$raw" | tr -d "\"'" | tr -s /)
     [ "$raw" = "$cmd" ] && current=$script
     # Ours only if it runs this folder's script, written with ~ or an absolute
@@ -181,12 +183,13 @@ case "$harness" in
     # statusline-command.sh is foreign like any other command.
     case "$current" in
       *"$script"|*"~/${script#"$HOME"/}") ;;
-      "")
-        jq --arg c "$cmd" '.statusLine = {type: "command", command: $c}' \
-          "$tmp/settings.json" > "$tmp/new.json" ;;
       *)
-        [ "$replace" -eq 1 ] || conflict "$settings" "$(jq '.statusLine' "$tmp/settings.json")"
-        jq --arg c "$cmd" '.statusLine = {type: "command", command: $c}' \
+        [ -z "$current" ] || [ "$replace" -eq 1 ] \
+          || conflict "$settings" "$(jq '.statusLine' "$tmp/settings.json")"
+        # Keep the user's own keys, such as "padding". Only "enabled": false
+        # changes, or the statusline they asked for would stay hidden.
+        jq --arg c "$cmd" '.statusLine |= (if type == "object" then . else {} end) + {type: "command", command: $c}
+          | if .statusLine.enabled == false then .statusLine.enabled = true else . end' \
           "$tmp/settings.json" > "$tmp/new.json" ;;
     esac
     [ -e "$tmp/new.json" ] || cp "$tmp/settings.json" "$tmp/new.json"
@@ -220,38 +223,94 @@ case "$harness" in
     # The status_line array from the shipped snippet, header line excluded.
     sed -n '/^status_line/,/^]/p' "$assets/config.toml" > "$tmp/snippet"
 
-    # Locate status_line inside the [tui] table only: [tui.model_availability_nux]
-    # and other subtables are different tables in TOML.
-    awk '
-      /^[[:space:]]*\[/ { in_tui = ($0 ~ /^[[:space:]]*\[tui\][[:space:]]*(#.*)?$/) }
-      in_tui && /^[[:space:]]*status_line[[:space:]]*=/ { grab = 1 }
-      grab { print; if ($0 ~ /\]/) exit }
-    ' "$tmp/config.toml" > "$tmp/current"
+    # Find where [tui] and its status_line are. TOML can write them as [tui],
+    # [ tui ], ["tui"] or tui.status_line in the root table; [tui.<name>] is a
+    # different table. The scan follows strings, comments and brackets across
+    # lines, so none of those is taken for a header, a key or the end of an array.
+    # It prints line numbers (0: not there): the first and last line of
+    # status_line, the [tui] header, the first tui.<key> in the root table and
+    # tui = {...}; then 1 if a string or bracket is left open. The value without
+    # its comments goes to the file "code".
+    : > "$tmp/code"
+    awk -v code="$tmp/code" '
+      function scan(s,   i, j, n, c, t, out) {
+        n = length(s); i = 1; out = ""
+        while (i <= n) {
+          c = substr(s, i, 1); t = substr(s, i, 3)
+          if (ml != "") {
+            if (c == "\\" && ml == dq dq dq) i += 2
+            else if (t == ml) { i += 3; while (substr(s, i, 1) == c) i++; ml = "" }
+            else i++
+          } else if (t == dq dq dq || t == sq sq sq) { ml = t; i += 3; out = out dq "(multi-line)" dq }
+          else if (c == dq || c == sq) {
+            for (j = i + 1; j <= n && substr(s, j, 1) != c; j++)
+              if (c == dq && substr(s, j, 1) == "\\") j++
+            out = out substr(s, i, j - i + 1); i = j + 1
+          } else if (c == "#") break
+          else {
+            if (c == "[" || c == "{") depth++
+            if (c == "]" || c == "}") depth--
+            out = out c; i++
+          }
+        }
+        return out
+      }
+      BEGIN {
+        dq = "\""; sq = "\047"; sp = "[[:space:]]*"; root = 1
+        tui = sp "(tui|\"tui\"|\047tui\047)" sp
+        key = sp "(status_line|\"status_line\"|\047status_line\047)" sp "="
+      }
+      depth == 0 && ml == "" {
+        if ($0 ~ /^[[:space:]]*\[/) {
+          root = 0; in_tui = ($0 ~ ("^" sp "\\[" tui "\\]" sp "(#.*)?$"))
+          if (in_tui && !header) header = NR
+        } else if (root && $0 ~ ("^" tui "=")) inline = NR
+        else {
+          if (root && !dotted && $0 ~ ("^" tui "\\.")) dotted = NR
+          if (!first && ((in_tui && $0 ~ ("^" key)) || (root && $0 ~ ("^" tui "\\." key))))
+            { first = NR; grab = 1 }
+        }
+      }
+      { text = scan($0) }
+      grab && NR == first { sub(/^[^=]*=/, "", text) }   # a quoted key is not an item
+      grab { print text > code; last = NR; if (depth <= 0 && ml == "") grab = 0 }
+      END { print first + 0, last + 0, header + 0, dotted + 0, inline + 0, (depth != 0 || ml != "") }
+    ' "$tmp/config.toml" > "$tmp/where"
+    read -r first last header dotted inline open < "$tmp/where"
 
-    items() { grep -o '"[^"]*"' "$1" | tr '\n' ' '; }
+    [ "$open" -eq 0 ] \
+      || { echo "$config has a string or bracket that is never closed; fix it by hand first" >&2; exit 1; }
+    [ "$inline" -eq 0 ] \
+      || { echo "$config sets tui as an inline table (line $inline); rewrite it as [tui] first" >&2; exit 1; }
+    # Next to tui.<key> lines a [tui] header would define the table twice.
+    [ "$dotted" -eq 0 ] || { sed '1s/^/tui./' "$tmp/snippet" > "$tmp/dotted"; mv "$tmp/dotted" "$tmp/snippet"; }
 
-    if [ ! -s "$tmp/current" ]; then
-      if grep -Eq '^[[:space:]]*\[tui\][[:space:]]*(#.*)?$' "$tmp/config.toml"; then
-        awk -v f="$tmp/snippet" '
-          { print }
-          !done && /^[[:space:]]*\[tui\][[:space:]]*(#.*)?$/ {
-            while ((getline line < f) > 0) print line; done = 1 }
-        ' "$tmp/config.toml" > "$tmp/new.toml"
+    # One item per line: no quoted item can hold a newline, so none passes for two.
+    items() { grep -Eo "\"[^\"]*\"|'[^']*'" "$1" | sed "s/^'\(.*\)'\$/\"\1\"/"; }
+    # splice <first> <last>: put the snippet in place of those lines; with
+    # <last> = <first> - 1 it goes before <first> and replaces nothing.
+    splice() {
+      { awk -v n="$1" 'NR < n' "$tmp/config.toml"; cat "$tmp/snippet"
+        awk -v n="$2" 'NR > n' "$tmp/config.toml"; } > "$tmp/new.toml"
+    }
+
+    if [ "$first" -gt 0 ]; then
+      if [ "$(items "$tmp/code")" = "$(items "$tmp/snippet")" ]; then
+        cp "$tmp/config.toml" "$tmp/new.toml"
+      else
+        [ "$replace" -eq 1 ] || conflict "$config" "$(sed -n "${first},${last}p" "$tmp/config.toml")"
+        splice "$first" "$last"
+      fi
+    else
+      # The snippet may land right after the last line: make sure that one ends.
+      [ -z "$(tail -c 1 "$tmp/config.toml")" ] || echo >> "$tmp/config.toml"
+      if [ "$header" -gt 0 ]; then splice "$((header + 1))" "$header"
+      elif [ "$dotted" -gt 0 ]; then splice "$dotted" "$((dotted - 1))"
       else
         cp "$tmp/config.toml" "$tmp/new.toml"
         [ -s "$tmp/new.toml" ] && printf '\n' >> "$tmp/new.toml"
         { echo '[tui]'; cat "$tmp/snippet"; } >> "$tmp/new.toml"
       fi
-    elif [ "$(items "$tmp/current")" = "$(items "$tmp/snippet")" ]; then
-      cp "$tmp/config.toml" "$tmp/new.toml"
-    else
-      [ "$replace" -eq 1 ] || conflict "$config" "$(cat "$tmp/current")"
-      awk -v f="$tmp/snippet" '
-        /^[[:space:]]*\[/ { in_tui = ($0 ~ /^[[:space:]]*\[tui\][[:space:]]*(#.*)?$/) }
-        in_tui && !done && /^[[:space:]]*status_line[[:space:]]*=/ { skip = 1 }
-        skip { if ($0 ~ /\]/) { skip = 0; done = 1; while ((getline line < f) > 0) print line } ; next }
-        { print }
-      ' "$tmp/config.toml" > "$tmp/new.toml"
     fi
 
     plan_file config "$config" "$tmp/new.toml" 1

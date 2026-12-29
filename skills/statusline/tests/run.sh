@@ -112,6 +112,70 @@ CLAUDE_CONFIG_DIR=$T/env inst claude --github --yes >/dev/null; ok "CLAUDE_CONFI
 for a in "codex --github" "codex --no-github" "shared" "claude --github --no-github" "nope"; do o=$(inst $a 2>&1 >/dev/null); rc=$?; ok "rc2 + message: $a" '[ $rc -eq 2 ] && [ -n "$o" ]'; done
 inst codex --yes >/dev/null; ok "codex still installs" 'grep -q status_line $HOME/.codex/config.toml'
 export HOME=$T/foreign; mkdir -p $HOME/.claude; echo '{"statusLine":{"command":"other"}}' > $HOME/.claude/settings.json; inst claude --github >/dev/null 2>&1; rc=$?; ok "foreign rc3" '[ $rc -eq 3 ]'
+# --replace swaps only the command: every other key, "padding" included, keeps its value and order.
+for h in claude agy; do
+  export HOME=$T/replace-$h; S=$HOME/.claude/settings.json; c='bash ~/.claude/statusline-command.sh'
+  [ $h = agy ] && { S=$HOME/.gemini/antigravity-cli/settings.json; c='bash ~/.gemini/statusline-command.sh'; }
+  mkdir -p "$(dirname $S)"; echo '{"env":{"TOKEN":"x"},"statusLine":{"type":"command","command":"other","padding":2},"permissions":{"allow":["Bash(ls)"]}}' > $S; cp $S $T/before
+  inst $h --yes >/dev/null 2>&1; rc=$?; ok "$h --yes alone does not replace" '[ $rc -eq 3 ] && cmp -s $S $T/before'
+  o=$(inst $h --replace); ok "$h replace plan writes nothing" 'echo "$o" | grep -q "~ update settings" && cmp -s $S $T/before && [ ! -e $S.bak ]'
+  inst $h --replace --yes >/dev/null
+  ok "$h replaced" '[ "$(jq -c .statusLine $S)" = "{\"type\":\"command\",\"command\":\"$c\",\"padding\":2}" ]'
+  ok "$h replace keeps the other keys" '[ "$(jq -c "del(.statusLine)" $S)" = "$(jq -c "del(.statusLine)" $T/before)" ]'
+  ok "$h replace backs up" 'cmp -s $S.bak $T/before'
+  ok "$h uptodate after replace" 'inst $h --yes | grep -q "already up to date"'
+  echo '{"statusLine":{"command":"other","enabled":false}}' > $S; inst $h --replace --yes >/dev/null; ok "$h replace turns it on" 'jq -e ".statusLine.enabled == true" $S >/dev/null'
+  for v in '"other"' "\"$c\"" '[]' false; do
+    echo "{\"statusLine\":$v,\"a\":1}" > $S; cp $S $T/before
+    inst $h --yes >/dev/null 2>&1; rc=$?; ok "$h statusLine $v is foreign" '[ $rc -eq 3 ] && cmp -s $S $T/before'
+    inst $h --replace --yes >/dev/null 2>&1; ok "$h replaces statusLine $v" '[ "$(jq -c . $S)" = "{\"statusLine\":{\"type\":\"command\",\"command\":\"$c\"},\"a\":1}" ]'
+  done
+  echo '{"statusLine":{"padding":2}}' > $S; inst $h --yes >/dev/null; ok "$h keeps padding without a command" '[ "$(jq -c .statusLine $S)" = "{\"padding\":2,\"type\":\"command\",\"command\":\"$c\"}" ]'
+done
+# codex: status_line belongs in [tui]. The subtables around it are other tables, and one
+# holds a status_line of its own that must be left alone. $1 is what [tui] holds.
+export HOME=$T/codex; X=$HOME/.codex/config.toml; mkdir -p $HOME/.codex; ours=$(sed 1d $K/assets/codex/config.toml)
+toml() { printf '%s\n' 'model = "m"  # mine' '' '[tui.before]' 'status_line = ["decoy"]' '' '[tui] # look' ${1:+"$1"} 'theme = "dark"' '' '[tui.after]' '"m" = 1' '' '[projects."/x"]' 'trust_level = "trusted"'; }
+toml > $X; toml > $T/before; toml "$ours" > $T/want
+o=$(inst codex); ok "codex plan writes nothing" 'echo "$o" | grep -q "~ update config" && cmp -s $X $T/before'
+inst codex --yes >/dev/null; ok "codex adds status_line to [tui] only" 'cmp -s $X $T/want'; ok "codex backs up" 'cmp -s $X.bak $T/before'
+ok "codex uptodate" 'inst codex --yes | grep -q "already up to date" && cmp -s $X $T/want'
+toml $'status_line = [\n  "other",\n]' > $X; cp $X $T/before
+inst codex --yes >/dev/null 2>&1; rc=$?; ok "codex foreign rc3" '[ $rc -eq 3 ] && cmp -s $X $T/before'
+o=$(inst codex --replace); ok "codex replace plan writes nothing" 'echo "$o" | grep -q "~ update config" && cmp -s $X $T/before'
+inst codex --replace --yes >/dev/null; ok "codex replaces status_line in [tui] only" 'cmp -s $X $T/want'; ok "codex replace backs up" 'cmp -s $X.bak $T/before'
+printf '[tui.after]\nx = 1\n' > $X; inst codex --yes >/dev/null; ok "codex adds a missing [tui]" '{ printf "[tui.after]\nx = 1\n\n"; cat $K/assets/codex/config.toml; } | cmp -s - $X'
+ok "codex uptodate after adding [tui]" 'inst codex --yes | grep -q "already up to date"'
+# Other valid spellings. $1 name, $2 the config, $3 what it must become: @ is where
+# status_line goes (with $4 in front of it). A second run must find nothing to do.
+spelling() {
+  printf '%s\n' "$2" > $X; printf '%s\n' "${3%%@*}$4$ours${3#*@}" > $T/want
+  inst codex --replace --yes >/dev/null; ok "codex $1" 'cmp -s $X $T/want'
+  ok "codex $1: uptodate" 'inst codex --yes | grep -q "already up to date"'
+}
+for t in '[ tui ]' '["tui"]' "[ 'tui' ] # x"; do
+  spelling "$t" "$t"$'\ntheme = "dark"' "$t"$'\n@\ntheme = "dark"' ''
+  spelling "$t replaced" "$t"$'\n"status_line" = ["other"]\ntheme = "dark"' "$t"$'\n@\ntheme = "dark"' ''
+done
+spelling 'tui.status_line' $'a = 1\ntui.status_line = ["other"]\n[z]\nb = 2' $'a = 1\n@\n[z]\nb = 2' 'tui.'
+spelling 'tui.<key> only' $'a = 1\ntui.theme = "dark"\n[z]\nb = 2' $'a = 1\n@\ntui.theme = "dark"\n[z]\nb = 2' 'tui.'
+spelling 'tui.status_line in another table' $'[z]\ntui.status_line = ["decoy"]' $'[z]\ntui.status_line = ["decoy"]\n\n[tui]\n@' ''
+spelling '] in a string and a comment' $'[tui]\nstatus_line = [ # ]\n  "a]", # "b"]\n  \'c]\',\n]\nx = 1' $'[tui]\n@\nx = 1' ''
+spelling 'nested array before it' $'[tui]\nm = [\n  ["a"],\n]\nstatus_line = ["other"]\nx = 1' $'[tui]\nm = [\n  ["a"],\n]\n@\nx = 1' ''
+spelling 'header inside a string' $'s = """\n[tui]\nstatus_line = ["decoy"]\n"""\nx = 1' $'s = """\n[tui]\nstatus_line = ["decoy"]\n"""\nx = 1\n\n[tui]\n@' ''
+# Already ours, in another spelling: nothing to do, even without --replace.
+a=${ours#*=}
+for c in "[tui]"$'\n'"\"status_line\" =$a" "tui.\"status_line\" =$a" "[tui]"$'\n'"status_line =${a//\"/\'}"; do
+  printf '%s\n' "$c" > $X; ok "codex already ours: ${c%%=*}" 'inst codex --yes 2>&1 | grep -q "already up to date"'
+done
+# Close to ours but not ours: two names in one string, plain or with quotes inside, and one item more.
+for c in "$(echo $ours | sed 's/", "/ /')" "$(echo $ours | sed "s/\"hostname\", \"project-root\"/'hostname\" \"project-root'/")" "${ours%]*}"$'"""extra"""]'; do
+  printf '[tui]\n%s\n' "$c" > $X; cp $X $T/before; inst codex --yes >/dev/null 2>&1; rc=$?; ok "codex not ours: $c" '[ $rc -eq 3 ] && cmp -s $X $T/before'
+done
+printf 'x = 1\n[tui]' > $X; inst codex --yes >/dev/null; ok "codex no final newline" '{ printf "x = 1\n[tui]\n"; printf "%s\n" "$ours"; } | cmp -s - $X'
+for c in 'tui = { theme = "dark" }' $'[tui]\nstatus_line = [\n  "a",' $'s = """\nopen'; do
+  printf '%s\n' "$c" > $X; cp $X $T/before; o=$(inst codex --replace --yes 2>&1); rc=$?; ok "codex refuses: $c" '[ $rc -eq 1 ] && [ -n "$o" ] && cmp -s $X $T/before'
+done
 export HOME=$T/ns
 on noscope; o=$(inst claude --github 2>&1); rc=$?; off noscope; ok "scope warning rc0" '[ $rc -eq 0 ] && echo "$o" | grep -q "gh auth refresh -h github.com -s user" && echo "$o" | grep -q "change your GitHub profile"'
 on fail; o=$(inst claude --github 2>&1); off fail; ok "gh failure shown" 'echo "$o" | grep -q "HTTP 500"'

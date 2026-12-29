@@ -60,7 +60,7 @@ one line per file (`+ create`, `~ update` with a diff, `= unchanged`,
   current value the script printed and ask whether to replace it. Only with an
   explicit yes, continue with `--replace` added in step 3.
 - Exit 1: report the error verbatim (e.g. a settings file that is not valid
-  JSON) and stop. Never repair a user's settings file by hand to get past it.
+  JSON, or a Codex config that sets `tui` as an inline table) and stop. Never repair a user's settings file by hand to get past it.
 
 Show the plan to the user and ask for confirmation. Do not apply in the same
 turn you first show the plan.
@@ -81,11 +81,13 @@ once the first background refresh finishes.
 | `claude` | `statusline-command.sh` and `statusLine` in `settings.json`, both in `--config-dir`, else `$CLAUDE_CONFIG_DIR`, else `~/.claude` | Usage and context come from the JSON Claude Code pipes in |
 | `agy` | `~/.gemini/statusline-command.sh`, `statusLine` in `~/.gemini/antigravity-cli/settings.json` | Picks the weekly quota bucket for the active model |
 | `claude`, `agy` with `--github` | Also `statusline-github-usage.sh`, next to that harness's `statusline-command.sh` | Third line: Actions quota used, today's minutes, forecast, amount billed. Hidden until the first refresh succeeds |
-| `codex` | `status_line` in the `[tui]` table of `~/.codex/config.toml` | Native items only: one row, no glyphs, no zmx/worktree/subdirectory |
+| `codex` | `status_line` in the `[tui]` table of `~/.codex/config.toml` (as `tui.status_line` when the file sets that table with dotted keys) | Native items only: one row, no glyphs, no zmx/worktree/subdirectory |
 
 An existing entry that already points at this statusline is left as it is,
 extra keys (such as Antigravity's `"enabled": true`) included; only the script
-is refreshed. For `claude`, each config folder is its own install: the entry
+is refreshed. Replacing a foreign entry with `--replace` changes its `type` and
+`command` and keeps its other keys, such as `padding`; only `"enabled": false`
+becomes `true`. For `claude`, each config folder is its own install: the entry
 counts as this statusline only when it runs that folder's own
 `statusline-command.sh`. One that runs another folder's script exits 3 like any
 foreign statusline. The command keeps the `bash ~/.claude/statusline-command.sh`
