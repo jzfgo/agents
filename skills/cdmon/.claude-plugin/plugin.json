@@ -1,6 +1,6 @@
 {
   "name": "cdmon",
-  "version": "1.0.0",
+  "version": "1.0.3",
   "description": "Manage cdmon domains and DNS records (A, CNAME, TXT) through the cdmon API, with a diff-and-confirm step before every change and dig propagation checks",
   "author": {
     "name": "Javier Zapata",

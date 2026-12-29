@@ -99,7 +99,15 @@ An array of `{ "query": "...", "should_trigger": true|false }` objects. Include 
 
 ### Claude Code
 
-Each skill directory must contain `.claude-plugin/plugin.json` with `name`, `version`, `description`, `author`, `homepage`, `license`, and `keywords`. Raise `version` in every PR that changes what the skill does: Claude Code only updates an installed plugin when its version changes.
+Each skill directory must contain `.claude-plugin/plugin.json` with `name`, `version`, `description`, `author`, `homepage`, `license`, and `keywords`.
+
+Raise `version` in every PR that changes what an installed skill reads or runs, since Claude Code only updates an installed plugin when its version changes:
+
+- **Major**: something that worked for the user stops working, such as a skill that no longer starts by itself.
+- **Minor**: it can do something new.
+- **Patch**: a fix, or clearer instructions for what it already did.
+
+Changes only to evals, tests, comments, formatting or the README do not raise it.
 
 The repo root `.claude-plugin/marketplace.json` lists every skill under `plugins[]`. When adding a new skill, add an entry:
 
