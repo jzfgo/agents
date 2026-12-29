@@ -374,11 +374,17 @@ check "new-deps: new index blocks, no token"   1 "| --extra-index-url | (package
   req "requests" $'--extra-index-url https://user:secret@evil/simple\nrequests'
 check "new-deps: short index option blocks"    1 "| --index-url | (package index) | https://evil/simple |" req "requests" $'-i https://evil/simple\nrequests'
 check "new-deps: same index passes"            0 "$ok" req $'--index-url=https://a:1@h/s\nx==1' $'-i https://a:2@h/s\nx==2'
+check "new-deps: remote -r include blocks"     1 "| --requirement | (included file) | https://evil/x.txt |" req "requests" $'requests\n-r https://evil/x.txt'
+check "new-deps: non-manifest include blocks"  1 "| --requirement | (included file) | extra.in |" req "requests" $'requests\n--requirement=extra.in'
+check "new-deps: include outside repo blocks"  1 "| --constraint | (included file) | ../requirements.txt |" req "requests" $'requests\n-c ../requirements.txt'
+check "new-deps: include of a manifest passes" 0 "$ok" req "requests" $'requests\n-r requirements/dev.txt'
+check "new-deps: known include passes"         0 "$ok" req $'-r other.txt\nx==1' $'--requirement ./other.txt\nx==2'
 P=$'[project]\nname = "a"\ndependencies = ["httpx>=0.27"]'
 check "new-deps: uv source swap blocks"        1 'https://evil/x' py "$P" "$P"$'\n[tool.uv.sources]\nhttpx = { git = "https://evil/x" }'
 check "new-deps: uv source rev bump passes"    0 "$ok" py "$P"$'\n[tool.uv.sources]\nhttpx = { git = "https://h/x", rev = "1" }' \
   "$P"$'\n[tool.uv.sources]\nhttpx = { git = "https://h/x", rev = "2" }'
 check "new-deps: uv index blocks"              1 "| tool.uv.index | (package index) | https://evil/s |" py "$P" "$P"$'\n[[tool.uv.index]]\nurl = "https://evil/s"'
+check "new-deps: uv pip index blocks"          1 "| tool.uv.pip.extra-index-url | (package index) | https://evil/s |" py "$P" "$P"$'\n[tool.uv.pip]\nextra-index-url = ["https://evil/s"]'
 check "new-deps: poetry source blocks"         1 "| tool.poetry.source | (package index) |" py "$P" "$P"$'\n[[tool.poetry.source]]\nname = "e"\nurl = "https://evil/s"'
 check "new-deps: poetry group git swap blocks" 1 "| tool.poetry.group.dev.dependencies | rich |" \
   py $'[tool.poetry.group.dev.dependencies]\nrich = "^13"' $'[tool.poetry.group.dev.dependencies]\nrich = { git = "https://evil/r" }'
@@ -391,6 +397,8 @@ mkdir -p web/ui && echo '{"dependencies":{"lodash":"4.17.21"}}' > web/package.js
 from_web() { (cd web && nd --base HEAD "$@"); }
 check "new-deps: clean from a subfolder" 0 "(checked 4 manifest(s))" from_web
 check "new-deps: --path from a subfolder" 0 "(checked 1 manifest(s))" from_web --path .
+ln -s "$PWD" "$T/deps-link"
+check "new-deps: --path through a symlink" 0 "(checked 1 manifest(s))" nd --base HEAD --path "$T/deps-link/web"
 echo '{"dependencies":{"lodash":"4.17.21","zod":"3"}}' > web/package.json
 check "new-deps: finds the dep from a subfolder" 1 "| web/package.json | dependencies | zod | 3 |" from_web
 check "new-deps: --path leaves out other folders" 0 "$ok" nd --base HEAD --path requirements.txt

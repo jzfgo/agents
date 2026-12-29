@@ -55,6 +55,10 @@ INDEX_OPT_NAMES = {
     "--pypi-url": "--index-url",
     "-f": "--find-links",
 }
+INCLUDE_OPT_RE = re.compile(
+    r"(?:^|\s)(--requirement|--constraint|-r|-c)(?:\s*=\s*|\s+|(?<=-[rc]))(\S+)"
+)
+INCLUDE_OPT_NAMES = {"-r": "--requirement", "-c": "--constraint"}
 PEP508_URL_RE = re.compile(r"^(?:\[[^\]]*\])?\s*@\s*([^\s;]+)")
 USERINFO_RE = re.compile(r"(?<=://)[^/\s@]+@")
 LOCAL_PATH_PREFIXES = ("./", "../", "/")
@@ -93,8 +97,9 @@ def enter_repo_root(paths: list[str] | None) -> list[str]:
     if proc.returncode != 0:
         detail = proc.stderr.decode("utf-8", errors="replace").strip()
         raise CheckError(f"Not inside a git working tree ({detail})")
-    root = os.fsdecode(proc.stdout).rstrip("\n")
-    absolute = [os.path.abspath(path) for path in paths or [root]]
+    # realpath on both sides: git prints the root with its symlinks resolved.
+    root = os.path.realpath(os.fsdecode(proc.stdout).rstrip("\n"))
+    absolute = [os.path.realpath(path) for path in paths or [root]]
     os.chdir(root)
     return [os.path.relpath(path, root) for path in absolute]
 
@@ -231,6 +236,17 @@ def _add_index_tables(deps: dict[DepKey, DepEntry], section: str, tables: Any) -
     for table in tables if isinstance(tables, list) else []:
         if isinstance(table, dict):
             _add_index(deps, section, table.get("url"))
+
+
+def _add_include(
+    deps: dict[DepKey, DepEntry], path: str, option: str, target: str
+) -> None:
+    """Record a -r or -c target, unless it is a manifest this check reads anyway."""
+    if "://" not in target:
+        target = os.path.normpath(os.path.join(os.path.dirname(path), target))
+        if is_manifest(target) and not target.startswith(("../", "/")):
+            return
+    _add_dep(deps, f"include {option}", option, "(included file)", target, target)
 
 
 def _js_source(spec: str) -> str:
@@ -467,10 +483,13 @@ def parse_pyproject_toml(path: str, content: str, label: str) -> dict[DepKey, De
                 workspace_members,
                 uv_sources,
             )
-            for option in ("index-url", "extra-index-url", "find-links"):
-                value = uv.get(option)
-                for url in value if isinstance(value, list) else [value]:
-                    _add_index(deps, f"tool.uv.{option}", url)
+            for prefix, table in (("tool.uv", uv), ("tool.uv.pip", uv.get("pip"))):
+                if not isinstance(table, dict):
+                    continue
+                for option in ("index-url", "extra-index-url", "find-links"):
+                    value = table.get(option)
+                    for url in value if isinstance(value, list) else [value]:
+                        _add_index(deps, f"{prefix}.{option}", url)
             _add_index_tables(deps, "tool.uv.index", uv.get("index"))
 
         poetry = tool.get("poetry")
@@ -531,7 +550,7 @@ def _is_local_path(value: str) -> bool:
     return value == "." or value.startswith(LOCAL_PATH_PREFIXES)
 
 
-def parse_requirements_txt(content: str) -> dict[DepKey, DepEntry]:
+def parse_requirements_txt(path: str, content: str) -> dict[DepKey, DepEntry]:
     deps: dict[DepKey, DepEntry] = {}
     for raw_line in _join_continuations(content):
         line = COMMENT_RE.sub("", raw_line).strip()
@@ -547,6 +566,9 @@ def parse_requirements_txt(content: str) -> dict[DepKey, DepEntry]:
         elif line.startswith("-"):
             for option, url in INDEX_OPT_RE.findall(line):
                 _add_index(deps, INDEX_OPT_NAMES.get(option, option), url.strip("\"'"))
+            for option, target in INCLUDE_OPT_RE.findall(line):
+                option = INCLUDE_OPT_NAMES.get(option, option)
+                _add_include(deps, path, option, target.strip("\"'"))
             continue
         else:
             line = INLINE_OPT_RE.sub("", line).strip()
@@ -563,7 +585,7 @@ def parse_manifest(path: str, content: str, label: str) -> dict[DepKey, DepEntry
         return parse_package_json(path, content, label)
     if name == "pyproject.toml":
         return parse_pyproject_toml(path, content, label)
-    return parse_requirements_txt(content)
+    return parse_requirements_txt(path, content)
 
 
 def _escape_cell(value: str) -> str:
