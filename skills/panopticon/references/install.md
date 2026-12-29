@@ -73,6 +73,12 @@ one plan:
   that a new advisory can fail a PR that changed nothing, and that a CI step of
   its own is the alternative. This is a note, not a decision to wait for: use the
   lint command unless the user chooses the separate step.
+- `scripts/new-deps.py` runs only in CI on pull requests (not in the lint command
+  or hooks): copy it from this skill to `scripts/new-deps.py` (or the repo's
+  scripts folder) and add a PR workflow as in `references/tools.md`, approved
+  with the `deps-approved` PR label. Note in the plan that the check must be
+  required in branch protection / rulesets to block merges, and that leaving
+  `deps-approved` on a PR also covers dependencies added in later pushes.
 - A git or agent hook that calls the tool directly needs the same options as the
   script, or the two will disagree.
 - A deliberate finding needs an exception. Say in the plan what the exception
@@ -124,6 +130,15 @@ the lockfile, so a new source file proves nothing. For proof 2, compare the numb
 of packages it audited with the lockfile. For proof 3, run the same audit command
 in `$TMP`, on a copy of both files with a known vulnerable version: it fails and
 names that package. Never put that version in the repo's own files.
+
+`scripts/new-deps.py` compares manifests against a base commit, so a new source
+file proves nothing. For proofs 1 and 2, run `python3 scripts/new-deps.py --base HEAD`
+in the repo: it exits `0` and its `checked N manifest(s)` count matches the
+repo's manifests. For proof 3, in a disposable clone under `$TMP` with the
+installed script, add a fake package to a real manifest: it exits `1` naming
+both the manifest and the package, and the same command with `--approved` exits
+`0` while still listing it. Never put that fake package in the repo's own
+manifest.
 
 When a proof fails and the fix is in a file the plan does not name, such as
 `.gitignore`, stop and ask, even if the user approved the plan in advance. A check

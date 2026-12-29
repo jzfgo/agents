@@ -98,6 +98,7 @@ Then map the inventory on the catalogue:
 | Does the module graph keep its shape? | import-linter | dependency-cruiser |
 | Is type checking being bypassed? | grep counts | grep counts, type-coverage |
 | Are declared dependencies right and safe? | deptry, pip-audit | knip, `npm audit` / `pnpm audit` |
+| Does a PR flag every new dependency? | `scripts/new-deps.py` | `scripts/new-deps.py` |
 | Where is complex code that tests miss? | radon + coverage | ESLint `complexity` + coverage |
 | Would tests notice a wrong line? | mutmut | Stryker |
 
@@ -180,7 +181,7 @@ Take the first row that applies:
 - Cost and the kind of answer decide where a check goes, not how valuable it is.
   Mutation testing can be the most useful row and still not belong in CI.
 - A clean result does not lower the verdict of a preventive check: dependency
-  rules that hold today are free to adopt.
+  rules that hold today, and the new-dependency check on PRs, are free to adopt.
 - For **Adopt**, list what must be fixed or allowed first for it to pass. When
   one root cause explains most findings, name it: fixing it comes before pinning
   any number.
