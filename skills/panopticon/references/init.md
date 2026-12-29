@@ -15,7 +15,8 @@ check passes, so a pass says nothing: only a planted violation shows that it wor
 - **Freeze nothing.** With no debt, a rule fails on its first case. Write no
   baseline file and no number of allowed findings.
 - Leave mutation testing, complexity against coverage, and duplication out: they are
-  diagnostics for an audit.
+  diagnostics for an audit. Leave diff coverage out too: a skeleton has hardly any
+  tests to measure with. Say when handing over that an audit can propose it later.
 - Keep every gate that exists. Never add a second tool for a question one already
   answers, or a second hook manager.
 - Never edit a file that has the user's uncommitted changes: ask them to settle it

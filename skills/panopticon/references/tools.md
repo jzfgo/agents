@@ -209,6 +209,52 @@ production from development dependencies. It sends package names to the registry
 
 ## Any language
 
+### Diff coverage
+
+`diff-cover` compares a coverage report with a git diff. It is a Python tool that
+reads the report of any language: Cobertura XML or `lcov.info`. Checked with 12.1.0.
+
+    # Python: writes the XML report
+    COVERAGE_FILE="$TMP/.coverage" UV_PROJECT_ENVIRONMENT="$TMP/venv" \
+      uv run --frozen --with pytest-cov pytest -q -p no:cacheprovider \
+      --cov=<package> --cov-report=xml:"$TMP/coverage.xml"
+    # Vitest: writes cobertura-coverage.xml
+    npx --no-install vitest run --coverage --coverage.reporter=cobertura \
+      --coverage.reportsDirectory="$TMP/cov" --coverage.include='src/**/*.{ts,tsx}'
+
+    uvx diff-cover@12.1.0 <report> --compare-branch=<base> --fail-under=80
+
+- When complexity is measured too, one run writes both reports: pass both
+  `--cov-report=json:...` and `--cov-report=xml:...`, or in Vitest both
+  `--coverage.reporter=json` and `--coverage.reporter=cobertura`.
+- In an audit there is no PR to measure. Take as `<base>` a commit from some weeks
+  ago: one run of the suite lists the lines added since then that no test runs
+  today. Read a sample of them in the code, as with any other finding.
+- **It passes when it matches nothing**: "No lines with coverage information in
+  this diff", exit 0. A changed file that is not in the report is left out without
+  a word, even when others are measured. An empty or old report passes too.
+- Scope: the files in the report, not the ones in the diff. Count them with
+  `grep -oE 'filename="[^"]+"' <report> | sort -u | wc -l`, or `grep -c '^SF:'` for
+  lcov, and pass the number to `scope-check.py`, excluding tests and `*.d.ts`.
+- What leaves new files out of the report:
+  - Vitest without `coverage.include`: files that no test imports.
+  - pytest-cov with `--cov=<one module>` instead of the whole package.
+  - coverage.py in a folder without `__init__.py` that no test imports. Set
+    `include_namespace_packages = true` under `[report]`.
+- **In a monorepo, `lcov.info` has paths relative to the package**: from the root
+  nothing matches, and it passes. Run it from the package's folder, or use
+  Cobertura, which records the source folder and works from both.
+- A missing report, a missing base branch and a shallow clone fail with an error.
+  In CI, check out with `fetch-depth: 0`: fetching only the tip of the base branch
+  is not enough, because there is no merge base.
+- It reads staged and unstaged changes, but not untracked files: `git add` a planted
+  file, or it passes.
+- A PR that only deletes code has no lines to measure, and passes rightly.
+- The percentage is rounded down. In a small PR one line weighs a lot (3 of 4
+  is 75%). `--minimum-change=<N>` passes any smaller diff, whatever its coverage.
+- It says that a test ran the line, not that it would notice a mistake: that is
+  mutation testing.
+
 ### jscpd
 
     npx --yes jscpd@4 --min-tokens 50 --reporters json --output "$TMP/jscpd" --silent --ignore '**/*.test.*,**/test_*' <paths>
@@ -331,6 +377,7 @@ For report mode. Run each tool from the same folder in both clones.
 | Stryker | `stryker` | `reports/mutation/mutation.json`, with `json` in `reporters` |
 | jscpd | `jscpd` | `jscpd-report.json` |
 | Complexity against coverage | `crap` | What `crap.py` prints, saved to a file |
+| Diff coverage | none | It compares by itself: see step 4 of `references/report.md` |
 | mutmut, type-coverage, others | `lines` | One `file<TAB>finding` per line, with no line numbers and no absolute paths |
 
 type-coverage prints absolute paths, which differ between clones, and positions,
