@@ -237,7 +237,13 @@ production from development dependencies. It sends package names to the registry
   `--path` to narrow discovery and `--exclude` to skip fixture manifests. It
   skips `workspace:` specs in `package.json` and `uv` workspace sources in
   `pyproject.toml`.
-- Scope: it prints `checked N manifest(s)`. Compare `N` against the repo's real
+- A known name also counts as new when it starts to come from somewhere else: an
+  `npm:` alias, a URL, a git repository, a uv or Poetry source, another index.
+  So does a new package index (`--index-url`, `--extra-index-url`,
+  `--find-links`, and the uv and Poetry equivalents). A version bump, or a new
+  ref of the same git repository, does not.
+- Scope: it checks the whole repo from any folder and prints
+  `checked N manifest(s)`. Compare `N` against the repo's real
   manifests. Exit `2` means zero manifests found, a malformed or unreadable
   manifest, or a missing base ref (never clean, even with `--approved`).
 - Proving it can fail: against `HEAD` on a clean tree it always finds nothing,
@@ -270,27 +276,37 @@ jobs:
           persist-credentials: false
       - name: Flag new dependencies
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           APPROVED: ${{ contains(github.event.pull_request.labels.*.name, 'deps-approved') }}
         run: |
           if [ "$APPROVED" = "true" ]; then
-            python3 scripts/new-deps.py --base "$BASE_SHA" --approved
+            python3 scripts/new-deps.py --base HEAD^1 --approved
           else
-            python3 scripts/new-deps.py --base "$BASE_SHA"
+            python3 scripts/new-deps.py --base HEAD^1
           fi
 ```
 
 - Keep `fetch-depth: 0`: a shallow clone makes `git merge-base` exit `2`.
-- Keep no `paths:` filter and no `if:` skipping unrelated labels: GitHub branch
-  protection treats a skipped check run on the same commit as passing, which
-  would bypass the gate.
+- `HEAD^1` is the base side of the merge commit that `actions/checkout` checks
+  out by default. Do not use `base.sha` from the event: it can lag behind the
+  base branch, and then dependencies merged there meanwhile look new in this PR.
+- Keep no `if:` skipping unrelated labels: a job skipped by `if:` reports
+  success, which would bypass the gate. Keep no `paths:` filter either: a
+  workflow it skips never reports, so a required check stays pending and blocks
+  the PR.
 - Pass GitHub expressions through `env:`, never directly inside `run:`.
 - Caveats to state in the report or plan: the check must be required in branch
   protection or rulesets to block merges; if `deps-approved` stays on the PR
   during a later push, additions in that push are covered too (removing the
-  label automatically on `synchronize` would need `pull-requests: write`); and
-  it checks declared manifest dependencies, not transitive lockfile updates
-  from bumping an existing package.
+  label automatically on `synchronize` would need `pull-requests: write`);
+  anyone with triage permission can add the label; a PR can edit its own copy of
+  the script or the workflow, so it stops mistakes and careless agents, not a
+  hostile contributor (CODEOWNERS on both files narrows that); and it checks
+  declared manifest dependencies, not transitive lockfile updates from bumping
+  an existing package, nor `overrides`, `resolutions`, pnpm catalogs, uv
+  `override-dependencies` or `.npmrc`.
+- A malformed manifest on the base blocks every PR, the one that fixes it
+  included, because `--approved` does not clear exit `2`. `--exclude` broken
+  fixtures from the start.
 
 ### Type suppressions
 

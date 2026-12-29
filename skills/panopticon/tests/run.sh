@@ -345,6 +345,57 @@ git add package.json && git commit -qm add-axios
 check "new-deps: explicit --head finds new dep" 1 $'| package.json | dependencies | axios | 1.7.0 |' nd --base HEAD~1 --head feat
 git checkout -q - && git branch -D feat >/dev/null
 
+# a rename that also adds a dependency
+git mv requirements.txt requirements-base.txt && echo 'flask==3.1.0' >> requirements-base.txt
+check "new-deps: rename plus new dep blocks" 1 "BLOCKED: 1 new dependency(ies)" nd --base HEAD
+git reset -q --hard
+
+# same name, other source. try_file FILE BASE HEAD: commit BASE, leave HEAD in the tree
+try_file() {
+  git reset -q --hard && printf '%s\n' "$2" > "$1" && git add "$1" && git commit -qm "$1" --allow-empty &&
+    printf '%s\n' "$3" > "$1" && nd --base HEAD
+}
+js() { try_file package.json "{\"dependencies\":{\"react\":\"$1\"}}" "{\"dependencies\":{\"react\":\"$2\"}}"; }
+req() { try_file requirements.txt "$1" "$2"; }
+py() { try_file pyproject.toml "$1" "$2"; }
+ok="OK: no new dependencies"
+check "new-deps: npm alias swap blocks"        1 "| react | npm:evil@1.0.0 |" js "19.0.0" "npm:evil@1.0.0"
+check "new-deps: scoped alias swap blocks"     1 "| react | npm:@evil/x@1 |"  js "npm:@ok/x@1" "npm:@evil/x@1"
+check "new-deps: github shorthand swap blocks" 1 "| react | evil/react |"     js "19.0.0" "evil/react"
+check "new-deps: git to registry blocks"       1 "| react | 19.0.0 |"         js "github:me/react" "19.0.0"
+check "new-deps: alias bump passes"            0 "$ok" js "npm:@ok/x@1" "npm:@ok/x@2"
+check "new-deps: git ref bump passes"          0 "$ok" js "github:me/react#v1" "github:me/react#v2"
+check "new-deps: range and catalog pass"       0 "$ok" js "^18 || ^19" "catalog:"
+check "new-deps: same name in other section"   1 "| devDependencies | react | npm:evil@1 |" \
+  try_file package.json '{"dependencies":{"react":"19"}}' '{"dependencies":{"react":"19"},"devDependencies":{"react":"npm:evil@1"}}'
+check "new-deps: PEP 508 URL swap blocks"      1 "| requests | @ https://evil/r.tgz |" req "requests==2.32.0" "requests @ https://evil/r.tgz"
+check "new-deps: PEP 508 git ref bump passes"  0 "$ok" req "x[a] @ git+ssh://git@h/o/x@v1" "x[a] @ git+ssh://git@h/o/x@rel/v2"
+check "new-deps: new index blocks, no token"   1 "| --extra-index-url | (package index) | https://***@evil/simple |" \
+  req "requests" $'--extra-index-url https://user:secret@evil/simple\nrequests'
+check "new-deps: short index option blocks"    1 "| --index-url | (package index) | https://evil/simple |" req "requests" $'-i https://evil/simple\nrequests'
+check "new-deps: same index passes"            0 "$ok" req $'--index-url=https://a:1@h/s\nx==1' $'-i https://a:2@h/s\nx==2'
+P=$'[project]\nname = "a"\ndependencies = ["httpx>=0.27"]'
+check "new-deps: uv source swap blocks"        1 'https://evil/x' py "$P" "$P"$'\n[tool.uv.sources]\nhttpx = { git = "https://evil/x" }'
+check "new-deps: uv source rev bump passes"    0 "$ok" py "$P"$'\n[tool.uv.sources]\nhttpx = { git = "https://h/x", rev = "1" }' \
+  "$P"$'\n[tool.uv.sources]\nhttpx = { git = "https://h/x", rev = "2" }'
+check "new-deps: uv index blocks"              1 "| tool.uv.index | (package index) | https://evil/s |" py "$P" "$P"$'\n[[tool.uv.index]]\nurl = "https://evil/s"'
+check "new-deps: poetry source blocks"         1 "| tool.poetry.source | (package index) |" py "$P" "$P"$'\n[[tool.poetry.source]]\nname = "e"\nurl = "https://evil/s"'
+check "new-deps: poetry group git swap blocks" 1 "| tool.poetry.group.dev.dependencies | rich |" \
+  py $'[tool.poetry.group.dev.dependencies]\nrich = "^13"' $'[tool.poetry.group.dev.dependencies]\nrich = { git = "https://evil/r" }'
+check "new-deps: optional-dependencies"        1 "| project.optional-dependencies.cli | typer |" py "$P" "$P"$'\n[project.optional-dependencies]\ncli = ["typer"]'
+check "new-deps: uv dev-dependencies"          1 "| tool.uv.dev-dependencies | mypy |" py "$P" "$P"$'\n[tool.uv]\ndev-dependencies = ["mypy"]'
+git reset -q --hard
+
+# from a subfolder: same result as from the root, and --path is relative to it
+mkdir -p web/ui && echo '{"dependencies":{"lodash":"4.17.21"}}' > web/package.json && git add web && git commit -qm web
+from_web() { (cd web && nd --base HEAD "$@"); }
+check "new-deps: clean from a subfolder" 0 "(checked 4 manifest(s))" from_web
+check "new-deps: --path from a subfolder" 0 "(checked 1 manifest(s))" from_web --path .
+echo '{"dependencies":{"lodash":"4.17.21","zod":"3"}}' > web/package.json
+check "new-deps: finds the dep from a subfolder" 1 "| web/package.json | dependencies | zod | 3 |" from_web
+check "new-deps: --path leaves out other folders" 0 "$ok" nd --base HEAD --path requirements.txt
+git reset -q --hard
+
 # error cases all exit 2 (even with --approved)
 check "new-deps: invalid --base exits 2" 2 "fetch-depth: 0" nd --base nonexistent-ref
 cp package.json package.json.bak
