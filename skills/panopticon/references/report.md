@@ -54,9 +54,10 @@ full SHA. Older audits give a short one, so there the full clone decides.
   config file; by a CI step whose `if:` no longer matches PRs, or that gained
   `continue-on-error`; and by a coverage config that measures less: `--cov`,
   `source`, `include`, `omit`, `exclude_lines`, `exclude_also` or a removed
-  `include_namespace_packages` in coverage.py, `coverage.include` or
-  `coverage.exclude` in Vitest. Look hardest for the last kind: the gate still
-  passes, because it skips what is missing from the report without a word.
+  `include_namespace_packages` in coverage.py; a narrower or removed
+  `coverage.include`, or a wider `coverage.exclude`, in Vitest. Look hardest for
+  the last kind: the gate still passes, because it skips what is missing from the
+  report without a word.
 - If the user named tools, take only those. For one that is not **Audit only**,
   give its verdict and what this mode does with it.
 - For mutation testing, **skip a module that cannot have changed**: `git diff
