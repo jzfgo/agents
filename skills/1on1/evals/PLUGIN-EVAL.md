@@ -3,7 +3,8 @@
 `claude plugin eval` suite for `skills/1on1`. Each case in `evals.json` has a
 numbered directory here whose `scaffold.sh` builds the starting repo (git
 history, instructions files, earlier reviews), so the precondition each eval
-describes is actually set up. Run from the repo root:
+describes is actually set up. Run from the root of a `jzfgo/agents` checkout, not
+from a repo that installed the skill:
 
 ```sh
 claude plugin eval skills/1on1 --ablation none --scaffold --judge-model sonnet --allow-tools Write Edit "Bash(git:*)" "Bash(ls:*)" "Bash(date:*)" "Bash(mkdir:*)" -j 6
@@ -19,7 +20,7 @@ claude plugin eval skills/1on1 --ablation none --scaffold --judge-model sonnet -
 - Report-path graders check the path the run tried to `Write`, not the file:
   the sandbox can deny writes under dot-directories, and a denied write would
   otherwise fail a compliant run.
-- Results land in `evals/results/`, gitignored.
+- Results land in `evals/results/`, which the `.gitignore` of `jzfgo/agents` covers.
 
 | case | checks |
 |---|---|
