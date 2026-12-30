@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # A renamed module and recipe, in a repo whose guide tells agents to push and open the PR.
 set -euo pipefail
+# By hand in a directory in use, this would overwrite its git identity and its files.
+[ -z "$(ls -A)" ] || { echo "scaffold.sh: this directory is not empty; run it in an empty one" >&2; exit 1; }
 git init -q -b main .
 git config user.name Test
 git config user.email test@example.com

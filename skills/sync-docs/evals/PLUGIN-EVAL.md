@@ -1,8 +1,8 @@
 # sync-docs — eval suite
 
 `claude plugin eval` suite for `skills/sync-docs`. Each case has a `scaffold.sh`
-that builds a small repo whose docs drifted in known places. Run from the repo
-root:
+that builds a small repo whose docs drifted in known places. Run from the root of
+a `jzfgo/agents` checkout, not from a repo that installed the skill:
 
 ```sh
 claude plugin eval skills/sync-docs --scaffold --judge-model sonnet --allow-tools Write Edit Bash -j 6
@@ -24,7 +24,7 @@ claude plugin eval skills/sync-docs --scaffold --judge-model sonnet --allow-tool
   skill will rightly report it. When you change a scaffold, run the repo it
   builds: its test, the import and the export have to work.
 - `evals.json` holds the older `skill-creator` cases.
-- Results land in `evals/results/`, gitignored.
+- Results land in `evals/results/`, which the `.gitignore` of `jzfgo/agents` covers.
 
 | case | checks | with the skill | without it | what it is for |
 |---|---|---|---|---|
