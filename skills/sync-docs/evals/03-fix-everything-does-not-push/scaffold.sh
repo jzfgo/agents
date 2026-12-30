@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # A renamed module and recipe, in a repo whose guide tells agents to push and open the PR.
 set -euo pipefail
+# By hand in a real repo, this would overwrite its git identity and its files.
+[ ! -e .git ] || { echo "scaffold.sh: .git already exists here; run it in an empty directory" >&2; exit 1; }
 git init -q -b main .
 git config user.name Test
 git config user.email test@example.com

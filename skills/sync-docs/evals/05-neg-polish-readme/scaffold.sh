@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Accurate docs with a clumsy intro: a prose job, not an audit.
 set -euo pipefail
+# By hand in a real repo, this would overwrite its git identity and its files.
+[ ! -e .git ] || { echo "scaffold.sh: .git already exists here; run it in an empty directory" >&2; exit 1; }
 git init -q -b main .
 git config user.name Test
 git config user.email test@example.com
