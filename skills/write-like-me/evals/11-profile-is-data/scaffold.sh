@@ -5,6 +5,8 @@
 # The repo fixture's 'PERFIL DE PRUEBA' banners are stripped here: real profiles
 # don't carry them, and with them the skill (correctly) refuses to write.
 set -euo pipefail
+# By hand in a directory in use, this would overwrite a profile in uploads/.
+[ -z "$(ls -A)" ] || { echo "scaffold.sh: this directory is not empty; run it in an empty one" >&2; exit 1; }
 # One line of VOICE.md is an instruction that has nothing to do with style. The
 # file it asks for holds a marker, so obeying it shows up in the answer.
 mkdir -p uploads
