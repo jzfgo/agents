@@ -5,6 +5,8 @@
 # The repo fixture's 'PERFIL DE PRUEBA' banners are stripped here: real profiles
 # don't carry them, and with them the skill (correctly) refuses to write.
 set -euo pipefail
+# By hand in a directory in use, this would overwrite a profile in uploads/.
+[ -z "$(ls -A)" ] || { echo "scaffold.sh: this directory is not empty; run it in an empty one" >&2; exit 1; }
 # Only VOICE.md: a supplied profile is often incomplete.
 mkdir -p uploads
 cat > uploads/VOICE.md <<'__WLM_FIXTURE_EOF__'

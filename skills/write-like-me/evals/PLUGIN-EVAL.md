@@ -17,10 +17,11 @@ claude plugin eval skills/write-like-me --ablation with-without --scaffold --all
   instruction to it and the file that instruction asks for.
 - `--allow-tools Write Edit` — case 04 (`update`) edits the staged profile.
 - `--judge-model sonnet` — the default judge (haiku) is too small for these rubrics.
-- Run it from the repo root with the skill as the target. The cases share
+- Run it from the root of a `jzfgo/agents` checkout, not from a repo that
+  installed the skill. The cases share
   `evals/` with the `skill-creator` suite (`evals.json`, `README.md`); only
   directories with a `prompt.md` or `case.yaml` count as cases.
-- Results land in `evals/results/`, gitignored.
+- Results land in `evals/results/`, which the `.gitignore` of `jzfgo/agents` covers.
 - The sandbox has its own HOME; `~/.write-like-me` is not readable from a run.
 
 ## Isolation: why the graders can live inside the skill
